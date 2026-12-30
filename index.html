@@ -1,0 +1,1596 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>ظلّ مو في مكانه</title>
+<meta name="claude:search" content="لعبة ألغاز عربية بالظلال من عشر مراحل: تحرّكين مزهرية أو كوبًا أو كرسيًا أو مصباحًا في مرسم فنانة حتى يطابق الظل أثرًا باهتًا على الجدار، فتتفتح زهرة. Arabic shadow-matching puzzle game with ten levels: move or turn objects and a lamp until the shadow fits the faint mark on the wall.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="لعبة ألغاز عربية بالظلال داخل مرسم ملوّن، من عشر مراحل.">
+<meta name="theme-color" content="#FFF3D6">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ظلّ مو في مكانه">
+<style>
+/* ألوان الواجهة. ألوان المرسم نفسه في الثابت C داخل الكود */
+:root{
+  --cream:#FFF3D6; --ink:#173F4F; --teal:#168C91; --tealD:#0F6E74; --coral:#F47762; --sun:#F4C542;
+  --sky:#69B9E5; --violet:#A879C8; --wood:#C88758; --shadow:#43354F; --paper:#FFFBEF; --line:#E2B083;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{
+  color-scheme:light; background:var(--cream); color:var(--ink);
+  font:17px/1.6 system-ui,"Segoe UI","SF Arabic","Geeza Pro","Noto Sans Arabic",Tahoma,sans-serif;
+}
+/* ملمس ورقي خفيف فوق كل شيء، ولا يعترض اللمس */
+body::after{
+  content:"";position:fixed;inset:0;pointer-events:none;opacity:.17;z-index:5;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .33 0 0 0 0 .16 0 0 0 1.7 -.62'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+[hidden]{display:none!important}
+h1,h2,p{margin:0}
+h1:focus{outline:none}
+button{
+  min-height:48px;padding:8px 22px;border:0;cursor:pointer;
+  background:var(--teal);color:#fff;font:inherit;font-size:19px;font-weight:700;line-height:1.3;touch-action:manipulation;
+  border-radius:16px 13px 17px 12px / 13px 17px 12px 16px;box-shadow:0 3px 0 var(--tealD);
+}
+button:hover{background:#127D82}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--tealD)}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+button.soft{background:var(--paper);color:var(--ink);box-shadow:inset 0 0 0 2px var(--line);font-size:17px;font-weight:600}
+button.soft:hover{background:#fff}
+
+/* ── شاشتا البداية واللعب: عنوان، ثم الغرفة، ثم شريط سفلي ── */
+#room{display:grid;grid-template:auto minmax(300px,1fr) auto / minmax(0,1fr);height:100vh;height:100dvh;min-height:560px}
+#home,#head{text-align:center;padding:14px 16px 6px}
+#home h1{font-size:clamp(38px,10vw,60px);line-height:1.3}
+/* ضربة فرشاة تحت العناوين */
+#home h1,#levels h1,#end h1{display:table;margin-inline:auto;padding:0 14px 6px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 24' preserveAspectRatio='none'%3E%3Cpath d='M4 13C60 3 150 5 296 8C284 13 250 13 214 15C250 15 268 17 276 19C190 17 90 18 22 22C30 18 40 17 4 13Z' fill='%23F4C542'/%3E%3C/svg%3E") bottom/100% 20px no-repeat}
+#head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:0 8px}
+#head button{padding:6px 14px;min-height:44px;font-size:16px}
+#head small{display:block;font-size:15px;line-height:1.3}
+#head h1{font-size:clamp(18px,5.3vw,34px);line-height:1.35}
+#goal{grid-column:1/-1;margin-top:4px}
+#stage{position:relative;overflow:hidden}
+#backdrop,#scene{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none;direction:ltr}
+#backdrop{pointer-events:none}
+footer{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 20px;
+  background:var(--paper);border-top:4px solid #9A5B34;padding:10px 16px max(16px,env(safe-area-inset-bottom));min-height:88px;
+}
+#msg{max-width:26em;line-height:1.5}
+#turn{display:flex;gap:12px}
+#turn button{display:flex;align-items:center;justify-content:center;gap:8px;min-width:132px;min-height:54px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+#turn svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+#turn .show{outline:4px solid var(--sun);outline-offset:3px}
+/* منع تكبير النقر المزدوج داخل الغرفة، مع بقاء تمرير الصفحة */
+#stage,#scene,#handles rect{touch-action:manipulation}
+#handles .hit{touch-action:none}
+
+/* المرحلة 10: توهج الهدف المكتمل، والدرج والورقة واللوحة والمفتاح */
+#halo ellipse{opacity:0;transition:opacity 1s ease}
+#halo .on{opacity:1}
+#outlines .locked,#trace .locked{opacity:0;transition:opacity .8s ease .5s}
+#secret [data-act]{outline:none}
+#secret [tabindex]{cursor:pointer}
+#secret .ring{opacity:0;transition:opacity .4s}
+#secret [tabindex]:focus-visible .ring,#secret .show .ring{opacity:1}
+#secret .front,#secret .art{transition:transform .8s cubic-bezier(.3,1.2,.5,1)}
+#secret .sheet{visibility:hidden}
+#secret.drawer .front,#secret.sheet .front,#secret.read .front,#secret.key .front{transform:translateY(27px)}
+#secret.sheet .sheet,#secret.read .sheet,#secret.key .sheet{visibility:visible;animation:rise .7s ease-out}
+#secret.key .art{transform:translate(134px,8px) rotate(7deg)}
+#secret .found{animation:fade 1s ease-out .4s both}
+@keyframes rise{from{transform:translateY(80px);opacity:0}}
+@keyframes fade{from{opacity:0}}
+
+/* النهاية */
+#end{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px 16px 32px;text-align:center;background:linear-gradient(#FFF3D6 40%,#FDE3A6 78%,#9A5B34 78%,#C88758 calc(78% + 5px))}
+#end svg{width:min(480px,100%);height:min(52vh,430px);flex:none}
+#end h1{font-size:clamp(22px,6.7vw,46px);line-height:1.4}
+#end div{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+/* التوقيع: في أسفل شاشة النهاية فقط، ضمن الترتيب نفسه فلا يغطي الأزرار */
+#end svg{margin-top:auto}
+#sign{margin-top:auto;padding-top:10px;color:#10303D;font:600 15px/1.4 Georgia,'Times New Roman',serif;font-style:italic;letter-spacing:.04em}
+#end .halo{animation:breathe 6s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.62}}
+@media (max-height:520px) and (min-width:600px){#end{gap:8px;padding:8px 16px}#end svg{height:176px}#end h1{font-size:27px}}
+#paper{max-width:min(440px,calc(100vw - 24px));padding:14px 14px 20px}
+#paper svg{display:block;width:100%;height:auto;max-height:66vh;margin-bottom:14px}
+
+/* رف القطع في المرحلة 6 */
+/* حركة خفيفة: ورقة نبات وطرف ستارة. تتوقف مع تفضيل تقليل الحركة */
+.sway,.drape{animation:sway 6s ease-in-out infinite alternate}
+.drape{animation-name:drape}
+#stage:has(.dragging) :is(.sway,.drape){animation-play-state:paused}
+@keyframes sway{from{transform:rotate(-1.6deg)}to{transform:rotate(1.9deg)}}
+@keyframes drape{from{transform:skewX(-.7deg)}to{transform:skewX(1deg)}}
+
+#tray{display:flex;gap:10px}
+#tray button{width:104px;padding:6px 4px 8px;display:flex;flex-direction:column;align-items:center;background:var(--paper);color:var(--ink);box-shadow:inset 0 0 0 2px var(--line);font-size:15px;font-weight:600}
+#tray button:hover{background:#fff}
+#tray svg{width:72px;height:60px}
+#tray [aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--teal)}
+#tray [aria-pressed=true] svg{opacity:.25}
+@media (max-width:599px){
+  footer{min-height:138px}
+  #tray{flex:1 0 100%;order:-1}
+  #tray button{flex:1;width:auto}
+  #msg{flex:1 1 180px;font-size:16px;line-height:1.4;min-height:4.2em;display:flex;align-items:center}  /* ارتفاع ثابت حتى لا تتحرك الغرفة أثناء السحب */
+  #turn{flex:1 0 100%;order:-1}
+  #turn button{flex:1}
+  .won #msg{flex:1 0 100%;min-height:0;justify-content:center}
+}
+
+/* منع تمرير الصفحة يخص العنصر المتحرك وحده */
+.hit{cursor:grab;touch-action:none;outline:none;-webkit-tap-highlight-color:transparent}
+.hit.dragging{cursor:grabbing}
+.won .hit,.title .hit{display:none}
+.focus{opacity:0}
+.hit:focus-visible ~ .focus{opacity:1}
+
+/* الزهرة: تبدأ مطوية ثم تتفتح عند إضافة الصنف won */
+.stem,.head,.petal,.pot{transform:scale(0);transition:transform .2s}
+.won .pot{transform:scale(1);transition:transform .4s ease-out .15s}
+.won .stem,.title .flat .stem{transform:scale(1);transition:transform .7s ease-out .3s}
+.won .head,.title .flat .head{transform:scale(1);transition:transform .5s ease-out .85s}
+.won .petal,.title .flat .petal{transform:scale(1);transition:transform .8s cubic-bezier(.3,1.5,.5,1) calc(1s + var(--i)*70ms)}
+.glow,#potFloor,#reveal{opacity:0;transition:opacity .3s}
+.won .glow{opacity:1;transition:opacity 1.6s ease .8s}
+.won #potFloor{opacity:1}
+.won #reveal{opacity:1;transition:opacity .8s ease .5s}
+#trace,#outlines{transition:opacity .5s}
+.won #trace,.won #outlines,.title #trace,.title #outlines{opacity:0}
+#outlines path{stroke:#7E4FA3}
+#outlines .ok{stroke:#C07A08}
+#outlines.many .ok{stroke-width:8;stroke-dasharray:none}
+#trace .ok{fill:#F4C542}
+#spot{opacity:0;transition:opacity .4s}
+#spot.on{opacity:1}
+
+/* ── اختيار المراحل ── */
+#levels{max-width:1080px;margin:auto;padding:22px 16px 40px;text-align:center}
+#levels h1{font-size:clamp(28px,7vw,42px);line-height:1.3}
+#desk{display:block;width:min(560px,100%);height:auto;margin:0 auto -4px}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,44%),1fr));gap:24px 16px;margin:30px 0 30px;padding:0;list-style:none}
+@media (min-width:900px){#cards{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.card{
+  position:relative;width:100%;height:100%;min-height:212px;padding:14px 10px 12px;border-radius:6px;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
+  background:var(--paper);color:var(--ink);box-shadow:0 0 0 1.5px var(--line),0 6px 14px #7a45262e;font-size:17px;font-weight:400;line-height:1.6;
+}
+.card::before{content:"";position:absolute;top:-9px;left:50%;width:58px;height:19px;margin-left:-29px;background:var(--coral);opacity:.88;transform:rotate(-3deg);clip-path:polygon(0 0,4% 30%,0 55%,5% 80%,1% 100%,98% 100%,95% 70%,100% 45%,96% 20%,99% 0)}
+li:nth-child(5n+2) .card::before{background:var(--sun);transform:rotate(2deg)}
+li:nth-child(5n+3) .card::before{background:var(--violet)}
+li:nth-child(5n+4) .card::before{background:var(--sky);transform:rotate(3deg)}
+li:nth-child(5n) .card::before{background:var(--teal)}
+#cards li:nth-child(odd){transform:rotate(-.7deg)}
+#cards li:nth-child(even){transform:rotate(.6deg)}
+button.card:hover{background:#fff;box-shadow:0 0 0 3px var(--teal),0 6px 14px #7a45262e}
+.card svg{width:100%;height:112px;margin-top:8px}
+.card b{font-size:18px;line-height:1.4}
+.card small{font-size:15px;line-height:1.5}
+.card .done{color:#0F6E74;font-weight:600}
+.card.shut{background:#F8E6C0;box-shadow:0 0 0 1.5px var(--line)}
+#cards .card.shut::before{background:#D9B98C}
+.card.soon{min-height:124px;justify-content:center;gap:4px;background:none;box-shadow:none;border:2px dashed #D9B98C}
+.card.soon::before{display:none}
+.card.soon b{font-size:30px;line-height:1.2}
+#bar{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+#noSave{margin:0 auto 18px;max-width:32em}
+
+dialog{border:0;border-radius:18px;padding:24px;max-width:min(400px,calc(100vw - 32px));background:var(--cream);color:var(--ink);text-align:center}
+dialog::backdrop{background:#173f4fb3}
+dialog h2{font-size:23px;line-height:1.4}
+dialog p{margin:6px 0 18px}
+dialog div{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+
+/* جوال بالعرض: النص بجانب مساحة اللعب بدل أن يأخذ من ارتفاعها */
+@media (max-height:520px) and (min-width:600px){
+  #room{grid-template:1fr auto / 270px minmax(0,1fr);min-height:320px}
+  #stage{grid-area:1/2/3/3}
+  #home,#head{align-self:center;padding:8px 12px}
+  #head{grid-template-columns:1fr 1fr;gap:4px 8px}
+  #title{grid-column:1/-1;order:1} #goal{order:2;line-height:1.45;margin:0}
+  #home h1{font-size:34px} #head h1{font-size:23px}
+  footer{align-content:center;text-align:center;min-height:120px;gap:8px;padding:10px 12px}
+  #tray{gap:6px} #tray button{width:76px;padding:4px} #tray svg{width:56px;height:44px} #tray span{font-size:14px;line-height:1.2}
+  #msg{flex:1 0 100%;font-size:16px;line-height:1.4} #turn{order:0} #turn button{min-width:0;padding:6px 16px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ── التطبيق المثبّت: هوامش الشاشة الآمنة، وشريط الإشعار، ونافذة التثبيت ── */
+:root{--bar:0px}
+:root.has-notice{--bar:calc(64px + env(safe-area-inset-top))}
+body{padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+#room{height:calc(100vh - var(--bar));height:calc(100dvh - var(--bar))}
+#end{min-height:calc(100vh - var(--bar));min-height:calc(100dvh - var(--bar))}
+:root:not(.has-notice) :is(#home,#head){padding-top:max(14px,calc(6px + env(safe-area-inset-top)))}
+:root:not(.has-notice) #levels{padding-top:max(22px,calc(10px + env(safe-area-inset-top)))}
+#levels{padding-bottom:max(40px,calc(24px + env(safe-area-inset-bottom)))}
+#end{padding-bottom:max(24px,calc(12px + env(safe-area-inset-bottom)))}
+#notice{position:sticky;top:0;z-index:4;height:var(--bar);padding:env(safe-area-inset-top) 14px 0;display:flex;align-items:center;justify-content:center;gap:10px;background:#FBE3A1;border-bottom:2px solid var(--sun);font-weight:600}
+#notice p{flex:0 1 auto}
+#notice button{min-height:44px;padding:4px 16px;font-size:17px}
+#room:has(#home[hidden]) #install{display:none}
+#installSheet{max-width:min(430px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:20px}
+#installSheet ol{margin:12px 0;padding-inline-start:26px;text-align:start;display:grid;gap:8px}
+#installSheet p{margin:8px 0}
+#installSheet h2{outline:none}
+#installSheet .small{font-size:15px;line-height:1.55}
+#installSheet svg{width:20px;height:22px;vertical-align:-4px;fill:none;stroke:var(--teal);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#installNote{min-height:1.6em;overflow-wrap:anywhere;direction:auto}
+</style>
+</head>
+<body>
+<div id="notice" role="status" hidden>
+  <p id="noticeText"></p>
+  <button id="noticeApply" type="button" hidden>تحديث</button>
+  <button id="noticeLater" class="soft" type="button">لاحقًا</button>
+</div>
+
+<main id="room">
+  <header id="home">
+    <h1 tabindex="-1">ظلّ مو في مكانه</h1>
+    <p>في غرفة الرسم ظلالٌ ضاعت من أصحابها</p>
+  </header>
+  <header id="head" hidden>
+    <button id="toLevels" class="soft" type="button">المراحل</button>
+    <div id="title"><small id="num"></small><h1 id="name" tabindex="-1"></h1></div>
+    <button id="restart" class="soft" type="button" aria-label="إعادة المرحلة">إعادة</button>
+    <p id="goal"></p>
+  </header>
+
+  <div id="stage">
+    <!-- مساحة اللعب الأساسية 760×840 تظهر كاملة دائمًا، والجدار والأرضية يمتدان حولها -->
+    <!-- الديكور: زينة فقط، لا يستقبل اللمس. محتواه من ROOMS -->
+    <svg id="backdrop" viewBox="0 0 760 840" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
+    <svg id="scene" viewBox="0 0 760 840" preserveAspectRatio="xMidYMid meet" aria-label="مرسم تدخله شمس دافئة">
+      <defs>
+        <linearGradient id="gSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#69B9E5"/><stop offset="1" stop-color="#D3EDF9"/></linearGradient>
+        <linearGradient id="gBeam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4C542" stop-opacity="0"/><stop offset=".4" stop-color="#FBE08A" stop-opacity=".2"/><stop offset="1" stop-color="#FBE08A" stop-opacity="0"/></linearGradient>
+        <linearGradient id="gDusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#173F4F"/><stop offset=".6" stop-color="#8455A6"/><stop offset="1" stop-color="#F47762"/></linearGradient>
+        <radialGradient id="gLight"><stop offset="0" stop-color="#F9CF55" stop-opacity=".62"/><stop offset=".4" stop-color="#F9CF55" stop-opacity=".22"/><stop offset="1" stop-color="#F9CF55" stop-opacity="0"/></radialGradient>
+        <radialGradient id="gBulb" cx=".42" cy=".4"><stop offset="0" stop-color="#FFFCEB"/><stop offset=".5" stop-color="#FBE08A"/><stop offset="1" stop-color="#F4C542"/></radialGradient>
+        <clipPath id="cWall"><rect x="-3000" y="-3000" width="6760" height="3471"/></clipPath>
+        <mask id="mOut" maskUnits="userSpaceOnUse" x="-400" y="-100" width="1560" height="571"><rect x="-400" y="-100" width="1560" height="571" fill="#fff"/><path id="outHole" fill="#000"/></mask>
+      </defs>
+
+      <!-- ضوء المصباح على الجدار -->
+      <g clip-path="url(#cWall)"><ellipse id="wallLight" cy="318" rx="440" ry="235" fill="url(#gLight)"/></g>
+
+      <!-- السجادة أو المسار: حدود الحركة في كل مرحلة -->
+      <g id="ground"></g>
+      <ellipse id="spot" fill="#FFF3D6" fill-opacity=".6" stroke="#D4553F" stroke-width="4" stroke-dasharray="9 7"/>
+
+      <g id="halo" clip-path="url(#cWall)"></g>
+      <!-- الأثر المستهدف ثم الظل الفعلي: كلاهما من الدالة castShadow نفسها -->
+      <g id="trace" clip-path="url(#cWall)" opacity=".3"></g>
+      <g opacity=".8" fill="#43354F">
+        <path id="floorShadow"/><path id="potFloor"/>
+        <g clip-path="url(#cWall)"><path id="wallShadow"/><g id="bloomShadow" class="flat"></g></g>
+      </g>
+      <!-- لمسة تظهر داخل الظل عند النجاح: عين الطائر أو نوافذ البيت -->
+      <g id="reveal"></g>
+      <g mask="url(#mOut)" style="pointer-events:none"><g id="outlines" fill="none" stroke-width="5.5" stroke-dasharray="8 7"></g></g>
+
+      <g id="secret"></g>
+      <g id="bloomBack"></g>
+      <g id="object"></g>
+      <g id="bloomFront"></g>
+      <g id="lamp"></g>
+      <g id="handles"></g>
+    </svg>
+  </div>
+
+  <footer>
+    <button id="begin" type="button">ابدئي الحكاية</button>
+    <button id="install" class="soft" type="button" hidden>إضافة اللعبة إلى جوالك</button>
+    <div id="turn" hidden>
+      <button id="turnR" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15a8 8 0 1 1 14 2M19 11l-1 6.5-6-1.5"/></svg>يمين</button>
+      <button id="turnL" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15a8 8 0 1 0-14 2M5 11l1 6.5 6-1.5"/></svg>يسار</button>
+    </div>
+    <div id="tray" role="group" aria-label="القطع" hidden></div>
+    <p id="msg" role="status" hidden></p>
+    <button id="hint" type="button" hidden>تلميح</button>
+    <button id="next" type="button" hidden></button>
+    <button id="again" class="soft" type="button" hidden>جرّبي مرة ثانية</button>
+  </footer>
+</main>
+
+<main id="levels" hidden>
+  <svg id="desk" viewBox="0 0 560 118" aria-hidden="true"></svg>
+  <h1 tabindex="-1">اختاري مرحلة</h1>
+  <p id="count"></p>
+  <ol id="cards"></ol>
+  <p id="noSave" hidden>تعذّر حفظ التقدم في هذا المتصفح. يمكنك متابعة اللعب، وسيبقى تقدمك حتى إغلاق الصفحة.</p>
+  <div id="bar">
+    <button id="toHome" class="soft" type="button">شاشة البداية</button>
+    <button id="erase" class="soft" type="button">مسح التقدم</button>
+  </div>
+</main>
+
+<main id="end" hidden>
+  <svg viewBox="0 0 480 400" aria-hidden="true">
+    <defs><radialGradient id="gEnd"><stop offset="0" stop-color="#F0C878" stop-opacity=".85"/><stop offset=".45" stop-color="#F0C878" stop-opacity=".32"/><stop offset="1" stop-color="#F0C878" stop-opacity="0"/></radialGradient></defs>
+    <ellipse class="halo" cx="240" cy="200" rx="238" ry="198" fill="url(#gEnd)"/>
+    <g id="endKey"></g>
+  </svg>
+  <h1 tabindex="-1">لكل شيء مكان… حتى ظلّه</h1>
+  <div><button id="endLevels" type="button">اختيار المراحل</button><button id="fresh" class="soft" type="button">العبِي من البداية</button></div>
+  <p id="sign" dir="ltr" lang="en">Made by MrsSamaa</p>
+</main>
+
+<dialog id="paper" aria-label="ورقة قديمة مرسوم عليها إطار لوحة بيضاوي">
+  <div id="paperArt"></div>
+  <button id="paperClose" type="button">إغلاق الورقة</button>
+</dialog>
+
+<dialog id="installSheet" aria-labelledby="installT">
+  <h2 id="installT" tabindex="-1" autofocus>إضافة اللعبة إلى جوالك</h2>
+  <ol data-for="iphone">
+    <li>افتحي رابط اللعبة في متصفح <b>Safari</b>.</li>
+    <li>اضغطي زر <b>المشاركة</b> <svg viewBox="0 0 20 22" aria-hidden="true"><path d="M10 14V2M6 5.5L10 1.5l4 4M6 9H3v11.5h14V9h-3"/></svg>. إن لم يظهر، اضغطي <b>⋯</b> بجانب شريط العنوان أولًا.</li>
+    <li>مرّري للأسفل واختاري <b>«إضافة إلى الشاشة الرئيسية»</b>.</li>
+    <li>إن ظهر خيار الفتح كتطبيق ويب فاتركيه مفعّلًا، ثم اضغطي <b>«إضافة»</b>.</li>
+  </ol>
+  <p data-for="iphone" class="small">افتحي اللعبة من أيقونتها مرة واحدة مع الإنترنت لتعمل بعدها دونه. يحفظ الآيفون تقدم الأيقونة منفصلًا عن Safari، فقد تبدئين من المرحلة الأولى.</p>
+  <ol data-for="android">
+    <li>افتحي قائمة المتصفح <b>⋮</b>.</li>
+    <li>اختاري <b>«إضافة إلى الشاشة الرئيسية»</b> أو <b>«تثبيت التطبيق»</b>.</li>
+    <li>أكّدي الإضافة.</li>
+  </ol>
+  <p data-for="android" class="small">إن لم تجدي الخيار، افتحي الرابط في متصفح Chrome.</p>
+  <p data-for="other">افتحي رابط اللعبة على جوالك، ثم اضغطي «إضافة اللعبة إلى جوالك» هناك.</p>
+  <p class="small">الإضافة اختيارية، ويمكنك اللعب من الرابط مباشرة.</p>
+  <div><button id="copyLink" class="soft" type="button">نسخ الرابط</button><button id="installClose" type="button">حسنًا</button></div>
+  <p id="installNote" class="small" role="status"></p>
+</dialog>
+
+<dialog id="ask" aria-labelledby="askT">
+  <h2 id="askT">هل تريدين مسح التقدم؟</h2>
+  <p>ستُقفل المراحل بعد الأولى، ولا يمكن التراجع.</p>
+  <div><button id="eraseNo" class="soft" type="button">إلغاء</button><button id="eraseYes" type="button">نعم، امسحي التقدم</button></div>
+</dialog>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const mix = (a, b, k) => a + (b - a) * k;
+
+/* ═════ ١. بيانات المراحل ═════
+   هذا هو القسم الذي نضيف إليه المراحل القادمة. الإحداثيات بوحدات الغرفة لا بالبكسل:
+   x: يمين ويسار.   z: البعد عن الجدار (صفر = ملاصق للجدار).   h: الارتفاع.   a: زاوية الدوران.
+   control.type:  area = سحب حر داخل سجادة،  path = سحب على مسار،  turn = دوران.
+   moves: ما الذي يتحرك: object أو lamp، أو objects (كل القطع)، أو pick (قطعة تختارها اللاعبة).
+   room: ركن المرسم من ROOMS.   rug: لون السجادة وحافتها.
+   groups: القطع التي يخصها كل أثر.   lock: يثبت كل هدف وحده عند اكتماله.
+   turn: رقم القطعة التي تدور.   zones وlampZone: حدود خاصة بكل قطعة وبالمصباح.
+   union: ظلال القطع تكوّن أثرًا واحدًا، ويُقارن اتحادها به.   wall: أبعد موضع لمركز الظل على الجدار.
+   solution: وضعية الحل، ومنها يُرسم الأثر الباهت.   match: نسبة تطابق الظلين المطلوبة (1 = تام). */
+const TOTAL = 10;
+const LEVELS = [
+  {
+    id: 1, name: 'الظل الضائع', room: 'easel', rug: ['#BFE3F2', '#168C91'],
+    goal: 'اسحبي المزهرية حتى يطابق ظلّها الأثر الباهت',
+    tip: 'كلما اقتربت المزهرية من المصباح، كبر ظلّها.',
+    object: { type: 'vase' }, lamp: { x: 200, z: 400, h: 62 },
+    control: { type: 'area', moves: 'object', x0: -36, x1: 130, z0: 40, z1: 200 },
+    start: { x: 100, z: 175 }, solution: { x: -20, z: 120 }, match: 0.68,
+    bloom: { h: 160 },
+    hint: d => [
+      d.z < -14 && 'الظل أكبر من الأثر: ادفعي المزهرية نحو الجدار',
+      d.z > 14 && 'الظل أصغر من الأثر: قرّبي المزهرية نحوك',
+      d.x < -9 && 'حرّكيها إلى اليسار', d.x > 9 && 'حرّكيها إلى اليمين'],
+  },
+  {
+    id: 2, name: 'أكبر أم أصغر؟', room: 'table', rug: ['#FBE3A1', '#D9822B'],
+    goal: 'حرّكي الكوب على المسار حتى يطابق ظلّه الأثر',
+    tip: 'المسار يقرّب الكوب من المصباح أو يبعده عنه.',
+    object: { type: 'mug' }, lamp: { x: 230, z: 400, h: 42 },
+    control: { type: 'path', moves: 'object', a: { x: -40, z: 35 }, b: { x: 60, z: 235 } },
+    start: { u: 0.06 }, solution: { u: 0.7 }, match: 0.68,
+    bloom: { h: 82 },
+    hint: d => [
+      d.u > 0.04 && 'الظل أصغر من الأثر: قرّبي الكوب من المصباح',
+      d.u < -0.04 && 'الظل أكبر من الأثر: أبعدي الكوب عن المصباح'],
+  },
+  {
+    id: 3, name: 'الكرسي المائل', room: 'canvases', rug: ['#DCC5EA', '#8455A6'],
+    goal: 'أديري الكرسي حتى يطابق ظلّه الأثر الباهت',
+    tip: 'اضغطي الزر مطولًا لدوران مستمر، أو اسحبي الكرسي.',
+    object: { type: 'chair', x: 40, z: 150 }, lamp: { x: 230, z: 400, h: 80 },
+    control: { type: 'turn', moves: 'object' },
+    start: { a: 20 }, solution: { a: 300 }, match: 0.55,
+    bloom: { h: 66, pot: true, size: 0.8 },
+    hint: d => [
+      d.a > 6 && (d.a > 60 ? 'الكرسي بعيد عن الاتجاه الصحيح: أديريه كثيرًا إلى اليمين' : 'اقتربتِ: أديريه قليلًا إلى اليمين'),
+      d.a < -6 && (d.a < -60 ? 'انظري إلى مسند الظهر في الأثر: أديري الكرسي كثيرًا إلى اليسار' : 'اقتربتِ: أديريه قليلًا إلى اليسار')],
+  },
+  {
+    id: 4, name: 'حرّكي النور', room: 'light', rug: ['#C4E5F6', '#3F93C4'],
+    goal: 'اسحبي المصباح حتى يطابق ظلّ الدلّة الأثر الباهت',
+    tip: 'هذه المرة الدلّة ثابتة، والنور هو الذي يتحرك.',
+    object: { type: 'dallah', x: 0, z: 110 }, lamp: { x: 0, z: 0, h: 62 },
+    control: { type: 'area', moves: 'lamp', x0: -170, x1: 170, z0: 240, z1: 400 },
+    start: { x: 120, z: 385 }, solution: { x: -145, z: 275 }, match: 0.7,
+    bloom: { x: 92, z: 95, h: 0, pot: true, size: 0.85 },
+    hint: d => [
+      d.x < -16 && 'الظل يمشي عكس النور: حرّكي المصباح إلى اليسار',
+      d.x > 16 && 'الظل يمشي عكس النور: حرّكي المصباح إلى اليمين',
+      d.z < -14 && 'قرّبي المصباح من الدلّة', d.z > 14 && 'أبعدي المصباح عن الدلّة'],
+  },
+  {
+    id: 5, name: 'ركن الشاي', room: 'tea', rug: ['#FBC4B6', '#D4553F'],
+    goal: 'ضعي الإبريق والكوب حتى يطابق كل ظل أثره',
+    tip: 'اسحبي الإبريق والكوب، كلًّا على حدة.',
+    objects: [{ type: 'teapot' }, { type: 'glass' }], lamp: { x: -170, z: 430, h: 50 },
+    // قيم القطعة الأولى x0 وz0، والثانية x1 وz1
+    control: { type: 'area', moves: 'objects', x0: -120, x1: 80, z0: 40, z1: 170 },
+    start: { x0: -85, z0: 70, x1: 62, z1: 150 }, solution: { x0: 45, z0: 125, x1: -70, z1: 95 }, match: [0.76, 0.68],
+    bloom: { of: 1, h: 80, size: 0.8 }, cardX: [-26, 66], cardView: '274 296 220 184',
+    clue: 'لكل قطعة مكانها، ولكل ظل أثره.',
+    hint(d, ok) {
+      const i = ok.indexOf(false), name = ['الإبريق', 'الكوب'][i], x = d['x' + i], z = d['z' + i];
+      return i < 0 ? [] : [
+        x < -6 && `حرّكي ${name} إلى اليسار`, x > 6 && `حرّكي ${name} إلى اليمين`,
+        z < -9 && `ادفعي ${name} نحو الجدار ليصغر ظلّه`, z > 9 && `قرّبي ${name} نحوك ليكبر ظلّه`];
+    },
+  },
+  {
+    id: 6, name: 'من صاحب الظل؟', room: 'tools', rug: ['#FBE3A1', '#D99A1C'],
+    goal: 'اختاري قطعة، ثم حرّكيها حتى يطابق ظلّها الأثر',
+    tip: 'اختاري قطعة لتجربتها.',
+    objects: [{ type: 'lantern' }, { type: 'brushes' }, { type: 'cactus' }], lamp: { x: 210, z: 400, h: 62 },
+    // p: رقم القطعة المختارة بدءًا من 0، و-1 تعني أن المساحة فارغة
+    control: { type: 'area', moves: 'pick', x0: -50, x1: 120, z0: 40, z1: 190 },
+    start: { p: -1, x: 100, z: 160 }, solution: { p: 2, x: -5, z: 120 }, match: 0.72,
+    bloom: { h: 138, size: 0.85 }, cardX: [-84, 0, 86], cardView: '240 276 292 204',
+    clue: 'انظري إلى الحواف، فهي تخبرك بصاحب الظل.',
+    hint: (d, ok, v) => v.p < 0 ? ['اختاري قطعة وقارني حواف ظلّها بحواف الأثر'] : d.p ? ['حواف هذا الظل لا تشبه الأثر: أرجعي القطعة وجرّبي غيرها'] : [
+      d.x < -6 && 'هذه الحواف تشبه الأثر: حرّكيها إلى اليسار', d.x > 6 && 'هذه الحواف تشبه الأثر: حرّكيها إلى اليمين',
+      d.z < -10 && 'ادفعيها نحو الجدار ليصغر ظلّها', d.z > 10 && 'قرّبيها نحوك ليكبر ظلّها'],
+  },
+  {
+    id: 7, name: 'طائر بلا أجنحة', room: 'plants', rug: ['#FFEFC2', '#F47762'], union: true,
+    goal: 'حرّكي القطعتين حتى يكوّن ظلّاهما الأثر كاملًا',
+    tip: 'الظلّان يندمجان في شكل واحد.',
+    objects: [{ type: 'plant' }, { type: 'wing' }], lamp: { x: 242, z: 400, h: 120 },
+    control: { type: 'area', moves: 'objects', x0: -200, x1: 115, z0: 45, z1: 205, wall: -190 },
+    start: { x0: 80, z0: 165, x1: -45, z1: 75 }, solution: { x0: -31.6, z0: 80, x1: 58.175, z1: 185 }, match: 0.75,
+    bloom: { x: 152, z: 60, h: 0, pot: true, size: 0.8 }, cardX: [-46, 88], cardView: '226 282 296 196',
+    reveal: '<circle cx="64" cy="-157" r="5.5" fill="#FFF3D6"/>', revealX: -100,
+    clue: 'قد لا يكون الطائر قطعة واحدة.',
+    hint: d => stepsFor(d, ['النبتة', 'القطعة الخشبية']),
+  },
+  {
+    id: 8, name: 'بيت على الجدار', room: 'papers', rug: ['#C4E5F6', '#3F93C4'], union: true,
+    goal: 'اجمعي ظلّ المربع والمثلث ليكوّنا الأثر',
+    tip: 'قرب القطعة من المصباح يغيّر حجم ظلّها.',
+    objects: [{ type: 'square' }, { type: 'triangle' }], lamp: { x: -240, z: 400, h: 42 },
+    control: { type: 'area', moves: 'objects', x0: -115, x1: 200, z0: 45, z1: 205, wall: 250 },
+    start: { x0: -70, z0: 165, x1: 55, z1: 85 }, solution: { x0: 65.25, z0: 70, x1: -41.125, z1: 185 }, match: 0.82,
+    bloom: { x: 196, z: 52, h: 0, pot: true, size: 0.72 }, cardX: [-60, 62], cardView: '248 306 264 172',
+    reveal: '<g fill="#F4C542"><path d="M-15 0V-42a15 15 0 0 1 30 0V0z"/><rect x="-50" y="-84" width="24" height="26" rx="2"/><rect x="26" y="-84" width="24" height="26" rx="2"/><circle cy="-146" r="12"/></g>', revealX: 130,
+    clue: 'السقف يحتاج إلى بيت يناسبه.',
+    hint: d => stepsFor(d, ['المربع', 'المثلث']),
+  },
+  {
+    id: 9, name: 'ضوء واحد يكفي', room: 'rest', rug: ['#FFEFC2', '#D4553F'],
+    goal: 'حرّكي المصباح والقطعتين حتى يطابق كل ظل أثره',
+    tip: 'المصباح يحرّك الظلّين معًا. ابدئي به.',
+    objects: [{ type: 'globe' }, { type: 'hourglass' }], lamp: { x: 0, z: 360, h: 62 },
+    // المفتاحان xl وzl يخصان المصباح
+    control: { type: 'area', moves: 'objects',
+      zones: [{ x0: -115, x1: -38, z0: 65, z1: 140, pad: 34 }, { x0: 36, x1: 112, z0: 65, z1: 140, pad: 34 }],
+      lampZone: { x0: -205, x1: 90, z0: 305, z1: 400, rug: ['#C4E5F6', '#3F93C4'] } },
+    start: { x0: -92, z0: 84, x1: 48, z1: 78, xl: 5, zl: 375 }, solution: { x0: -68, z0: 104, x1: 62, z1: 120, xl: -165, zl: 330 }, match: [0.58, 0.64],
+    bloom: { x: -156, z: 60, h: 0, pot: true, size: 0.7 }, cardX: [-42, 42], cardView: '296 336 168 146',
+    clue: 'حين يتحرك الضوء، تتغير الظلال معًا.',
+    focus: (d, ok) => Math.abs(d.xl) > 22 || Math.abs(d.zl) > 30 ? 2 : Math.max(0, ok.indexOf(false)),
+    hint(d, ok) {
+      const i = this.focus(d, ok), name = ['الكرة', 'الساعة', 'المصباح'][i], k = i === 2 ? 'l' : i, x = d['x' + k], z = d['z' + k], n = i === 2 ? 14 : 6;
+      return [x < -n && `حرّكي ${name} إلى اليسار`, x > n && `حرّكي ${name} إلى اليمين`, z < -9 && `ادفعي ${name} نحو الجدار`, z > 9 && `قرّبي ${name} نحوك`];
+    },
+  },
+  {
+    id: 10, name: 'سر الغرفة', room: 'finale', rug: ['#CDE9E4', '#168C91'], lock: true,
+    goal: 'أعيدي الظلال الثلاثة إلى أماكنها',
+    tip: 'ابدئي بأي ظل. ما يكتمل يثبت في مكانه.',
+    // 0 المزهرية تُسحب، 1 الكرسي يدور، 2 و3 يتحد ظلّاهما
+    objects: [{ type: 'vase', size: 0.72 }, { type: 'chair', size: 0.82, x: 142, z: 130 }, { type: 'petalA' }, { type: 'petalB' }], lamp: { x: 240, z: 400, h: 62 },
+    groups: [[0], [1], [2, 3]],
+    control: { type: 'area', moves: 'objects', turn: 1, x0: -205, x1: 72, z0: 62, z1: 195, wall: -285 },
+    start: { x0: -20, z0: 175, a1: 20, x2: 62, z2: 88, x3: -112, z3: 76 },
+    solution: { x0: 27, z0: 130, a1: 110, x2: -131.25, z2: 100, x3: -38.4375, z3: 175 }, match: [0.56, 0.55, 0.71],
+    bloom: { of: 0, h: 115, size: 0.72 }, cardItems: [0, 1], cardX: [-40, 42], cardView: '290 330 180 164',
+    clue: 'خذي كل أثر وحده: واحد للسحب، وواحد للدوران، وواحد لقطعتين.',
+    focus(d, ok) { const g = ok.indexOf(false); return g === 2 ? (Math.hypot(d.x3, d.z3) > Math.hypot(d.x2, d.z2) ? 3 : 2) : Math.max(0, g); },
+    hint(d, ok) {
+      const i = this.focus(d, ok);
+      if (i === 1) return [d.a1 > 6 && 'أديري الكرسي إلى اليمين', d.a1 < -6 && 'أديري الكرسي إلى اليسار'];
+      const name = ['المزهرية', '', 'القطعة الصفراء', 'القطعة البنفسجية'][i], x = d['x' + i], z = d['z' + i];
+      return [x < -6 && `حرّكي ${name} إلى اليسار`, x > 6 && `حرّكي ${name} إلى اليمين`, z < -9 && `ادفعي ${name} نحو الجدار`, z > 9 && `قرّبي ${name} نحوك`];
+    },
+  },
+];
+/* عند اشتراك قطعتين في أثر واحد: نساعد في القطعة الأبعد عن مكانها */
+const farthest = d => Math.hypot(d.x1, d.z1) > Math.hypot(d.x0, d.z0) ? 1 : 0;
+function stepsFor(d, names) {
+  const i = farthest(d), name = names[i], x = d['x' + i], z = d['z' + i];
+  return [
+    x < -6 && `حرّكي ${name} إلى اليسار`, x > 6 && `حرّكي ${name} إلى اليمين`,
+    z < -9 && `ادفعي ${name} نحو الجدار`, z > 9 && `قرّبي ${name} نحوك`];
+}
+const piecesOf = l => l.objects || [l.object];
+const levelById = id => LEVELS.find(l => l.id === id);
+
+/* ═════ ٢. من الغرفة إلى الشاشة، والعكس ═════ */
+const CX = 380, FLOOR = 470, DEPTH = 0.8;
+const sizeAt = z => 1 + z * 0.0009;
+const toScreen = (x, z, h = 0) => [CX + x * sizeAt(z), FLOOR + z * DEPTH - h * sizeAt(z)];
+const place = o => { const [x, y] = toScreen(o.x, o.z); return `translate(${x} ${y}) scale(${sizeAt(o.z) * (o.size || 1)})`; };
+const toPath = pts => 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L') + 'Z';
+
+/* ═════ ٣. أشكال العناصر ═════
+   العنصر المسطّح: مسارات SVG مرسومة من قاعدته (0,0) إلى الأعلى، يُستخرج منها الظل نفسه.
+   العنصر المجسّم: مجموعة صناديق تدور فعليًا، فيتغير شكل ظلها. */
+function samplePath(d, n) {
+  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  p.setAttribute('d', d);
+  const len = p.getTotalLength();
+  return Array.from({ length: n + 1 }, (_, i) => { const q = p.getPointAtLength(len * i / n); return [q.x, -q.y]; });
+}
+const solid = d => samplePath(d, 120).slice(0, -1);
+function ribbon(d, w) {                               // مقبض: خط بسماكة
+  const c = samplePath(d, 24), a = [], b = [];
+  c.forEach((p, i) => {
+    const q = c[Math.max(0, i - 1)], r = c[Math.min(c.length - 1, i + 1)];
+    const l = Math.hypot(r[0] - q[0], r[1] - q[1]), nx = -(r[1] - q[1]) / l * w / 2, ny = (r[0] - q[0]) / l * w / 2;
+    a.push([p[0] + nx, p[1] + ny]); b.unshift([p[0] - nx, p[1] - ny]);
+  });
+  return [...a, ...b];
+}
+let uid = 0;
+const clipped = (d, inside) => { const id = 'c' + ++uid; return `<clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})">${inside}</g>`; };
+/* خط الحبر حول القطع: سميك ومتفاوت قليلًا كخط اليد. لا يغيّر الشكل الذي يُحسب منه الظل */
+const edge = d => `<path d="${hand(d, 0.55, 5)}" fill="none" stroke="#173F4F" stroke-width="3.2" stroke-linejoin="round"/>`;
+
+const PROFILE = [[0,23],[12,27],[30,36],[55,44],[78,45],[98,39],[116,27],[130,18],[145,15],[158,18],[170,25]];
+const smooth = pts => pts.slice(0, -1).map((p1, i) => {
+  const p0 = pts[i-1] || p1, p2 = pts[i+1], p3 = pts[i+2] || p2;
+  return `C${p1[0]+(p2[0]-p0[0])/6} ${p1[1]+(p2[1]-p0[1])/6} ${p2[0]-(p3[0]-p1[0])/6} ${p2[1]-(p3[1]-p1[1])/6} ${p2[0]} ${p2[1]}`;
+}).join('');
+const VASE = `M23 0${smooth(PROFILE.map(([h, w]) => [w, -h]))}L-25-170${smooth(PROFILE.map(([h, w]) => [-w, -h]).reverse())}Z`;
+const VASE_R = 'M17-146C50-150 54-116 34-104', VASE_L = 'M-17-146C-50-150-54-116-34-104';
+const MUG = 'M-29 0H29Q35 0 36-7L41-85Q41-90 36-90H-36Q-41-90-41-85L-36-7Q-35 0-29 0Z';
+const MUG_H = 'M-39-72C-76-78-72-18-36-24';
+const DALLAH = 'M-28 0H28Q34-6 41-18C51-44 31-72 17-92Q20-101 25-108H-25Q-20-101-17-92C-31-72-51-44-41-18Q-34-6-28 0Z';
+const LID = 'M-25-107H25C22-126 8-130 5-141Q10-150 0-168Q-10-150-5-141C-8-130-22-126-25-107Z';
+const SPOUT = 'M-24-76C-42-84-54-100-78-128C-58-126-38-116-16-98Z';
+const DALLAH_H = 'M20-100C64-114 72-58 38-34';
+const TEAPOT = 'M-26 0H26C48-6 54-28 50-50C46-74 28-86 0-86C-28-86-46-74-50-50C-54-28-48-6-26 0Z';
+const TEA_LID = 'M-25-80Q-22-97-6-98A9 9 0 1 1 6-98Q22-97 25-80Z';
+const TEA_SPOUT = 'M-40-28C-66-32-62-58-84-78L-70-86C-52-72-54-58-38-60Z';
+const TEA_H = 'M38-74C84-90 86-20 42-24';
+const GLASS = 'M-17-9H17C25-24 11-42 13-53C15-66 23-74 23-90H-23C-23-74-15-66-13-53C-11-42-25-24-17-9Z';
+const SAUCER = 'M-36-5Q-36-10-31-10H31Q36-10 36-5L24 0H-24Z';
+const GLASS_H = 'M20-78C44-80 42-44 14-46';
+const LANT_BASE = 'M-34 0H34V-11H-34Z', LANT_GLASS = 'M-25-10H25L33-58L25-94H-25L-33-58Z', LANT_ROOF = 'M-38-92H38Q24-116 9-130H-9Q-24-116-38-92Z', LANT_H = 'M-6-128C-20-158 20-158 6-128';
+const JAR = 'M-27 0H27Q31 0 31-5L34-60H-34L-31-5Q-31 0-27 0Z';
+const STICKS = ['M-15-58L-31-116', 'M1-58V-124', 'M15-58L35-108'];
+const TIPS = 'M-37-113L-25-117C-25-132-38-138-44-150C-50-134-46-122-37-113ZM-6-122H8C14-138 4-148 1-160C-4-148-13-138-6-122ZM29-105L41-101C52-110 52-124 50-138C40-128 28-120 29-105Z'.split(/(?<=Z)/);
+const CAC_POT = 'M-24 0H24L29-38H34V-51H-34V-38H-29Z', TRUNK = 'M-17-48V-121Q-17-142 0-142Q17-142 17-121V-48Z';
+const ARMS = ['M-12-74H-36Q-48-74-48-86V-100', 'M12-60H38Q50-60 50-72V-108'];
+const ARM_TIPS = ['M-57-99A9 9 0 0 1-39-99Z', 'M41-107A9 9 0 0 1 59-107Z'];
+/* المرحلتان 7 و8: نرسم الشكل المطلوب على الجدار أولًا، ثم نحسب منه القطعة التي تُلقي هذا الظل
+   وهي على بُعد z من الجدار، والمصباح على بُعد 400 وارتفاع h0. (المسارات هنا: M وL وC فقط) */
+function pieceFor(d, z, h0) {
+  const k = 1 - z / 400;
+  return d.replace(/(-?[\d.]+)[ ,]?(-?[\d.]+)/g, (_, x, y) => `${(x * k).toFixed(2)} ${(-(h0 + (-y - h0) * k)).toFixed(2)}`);
+}
+const PLANT = pieceFor('M-122-84C-94-92-70-106-44-120C-20-134 8-138 28-142C32-168 48-178 64-177C80-176 88-164 88-154L112-146L86-137C84-116 78-96 56-82C30-64-14-64-44-78C-66-84-90-72-118-54C-112-66-106-72-100-78Z', 80, 120);
+const STEM = 'M7-14V-82', LEAVES = 'M7-18C-6-22-17-32-20-45C-5-43 5-33 7-18ZM7-18C10-31 20-40 34-43C31-29 20-20 7-18Z', DISH = 'M-24 0H24L29-22H-29Z';
+const WING = pieceFor('M34-100C40-142 14-196-58-240C-54-220-58-210-88-214C-76-196-78-186-104-184C-80-168-74-160-92-150C-66-144-52-130-44-112C-34-92 10-84 34-100Z', 185, 120);
+const POST = 'M10-8V-116', FOOT = 'M-20 0H36Q38 0 38-3V-9H-22V-3Q-22 0-20 0Z';
+const SQUARE = 'M-54 0H54V-108H-54Z';
+const TRIANGLE = pieceFor('M-94-116L94-116L0-206Z', 185, 42);
+const TRI_POST = 'M0-6V-88', TRI_FOOT = 'M-25 0H25V-9H-25Z';
+/* المرحلة 9 */
+const G_BASE = 'M-28 0H28Q31-1 28-7Q20-13 7-14V-26H-7V-14Q-20-13-28-7Q-31-1-28 0Z', G_BALL = 'M-36-64A36 36 0 1 1 36-64A36 36 0 1 1-36-64Z', G_ARC = 'M0-23C62-23 62-109 2-109', G_KNOB = 'M-6-106H7V-119H-6Z';
+const H_LOW = 'M-37 0H37V-11H-37Z', H_TOP = 'M-37-113H37V-124H-37Z', H_GLASS = 'M-31-10H31C33-40 10-50 9-62C10-74 33-84 31-114H-31C-33-84-10-74-9-62C-10-50-33-40-31-10Z';
+/* المرحلة 10: نصفا قلب مرسومان على الجدار أولًا، ثم حُسبت منهما القطعتان */
+const PETAL_A = pieceFor('M15-9C4 3-6 3-15-6L-58-58C-78-84-66-124-36-126C-14-126 1-111 7-94C13-72 21-32 15-9Z', 100, 62);
+const PETAL_B = pieceFor('M-15-9C-4 3 6 3 15-6L58-58C78-84 66-124 36-126C14-126-1-111-7-94C-13-72-21-32-15-9Z', 175, 62);
+const P_FOOT = 'M-22 0H22V-8H-22Z', P_STICK = 'M0-6V-34';
+const POT = 'M-14 0H14L18-22H21V-30H-21V-22H-18Z';
+
+const SHAPES = {
+  vase: {
+    box: [-78, -200, 156, 232], polys: [solid(VASE), ribbon(VASE_R, 9), ribbon(VASE_L, 9)],
+    art: () => `<path d="${VASE_R + VASE_L}" fill="none" stroke="#D4553F" stroke-width="9" stroke-linecap="round"/><path d="${VASE}" fill="#F47762"/>` +
+      clipped(VASE, `<path d="M-60 0V-175H-13Q-30-90-16 0z" fill="#D4553F" opacity=".7"/>
+        <path d="M-60-92Q0-78 60-92V-68Q0-54-60-68z" fill="#F4C542"/><path d="M-60-92Q0-78 60-92M-60-68Q0-54 60-68" fill="none" stroke="#FFF3D6" stroke-width="3"/>
+        <path d="M29-108Q38-86 34-58" fill="none" stroke="#FFFAF2" stroke-width="6" stroke-linecap="round" opacity=".8"/>`) + edge(`${VASE}`),
+  },
+  mug: {
+    box: [-92, -124, 164, 160], polys: [solid(MUG), ribbon(MUG_H, 10)],
+    art: () => `<path d="${MUG_H}" fill="none" stroke="#0F6E74" stroke-width="10" stroke-linecap="round"/><path d="${MUG}" fill="#168C91"/>` +
+      clipped(MUG, `<path d="M-60 0V-95H-16Q-24-40-14 0z" fill="#0F6E74" opacity=".7"/>
+        <path d="M-60 0V-26Q-45-38-30-26T0-26T30-26T60-26V0z" fill="#F4C542"/><path d="M-60-26Q-45-38-30-26T0-26T30-26T60-26" fill="none" stroke="#FFF3D6" stroke-width="3"/>
+        <path d="M30-76L27-42" fill="none" stroke="#FFFAF2" stroke-width="6" stroke-linecap="round" opacity=".8"/><path d="${BIRD}" transform="translate(-4 -55) scale(.8)" fill="#FFFBEF"/><path d="${BIRD_WING}" transform="translate(-4 -55) scale(.8)" fill="#F47762"/>`) + edge(`${MUG}`),
+  },
+  dallah: {
+    box: [-92, -190, 170, 215], polys: [solid(DALLAH), solid(LID), solid(SPOUT), ribbon(DALLAH_H, 9)],
+    art: () => `<path d="${DALLAH_H}" fill="none" stroke="#173F4F" stroke-width="9" stroke-linecap="round"/><path d="${SPOUT}" fill="#D4553F" stroke="#173F4F" stroke-width="2.5" stroke-linejoin="round"/><path d="${DALLAH + LID}" fill="#F47762"/>` +
+      clipped(DALLAH + LID, `<path d="M60 0V-175H8Q14-112 9-92Q34-50 16 0z" fill="#D4553F" opacity=".6"/>
+        <path d="M-60-100H60V-110H-60zM-60 0H60V-9H-60z" fill="#F4C542"/><path d="M-60-54Q0-40 60-54" fill="none" stroke="#FFF3D6" stroke-width="3"/><path d="M-60-54Q0-40 60-54" fill="none" stroke="#FFF3D6" stroke-width="7" stroke-dasharray="0 12" stroke-linecap="round" transform="translate(0 13)"/>
+        <path d="M-30-46Q-34-30-28-18" fill="none" stroke="#FFFAF2" stroke-width="5" stroke-linecap="round" opacity=".8"/>`) + edge(`${DALLAH + LID}`),
+  },
+  teapot: {
+    box: [-92, -128, 172, 152], polys: [solid(TEAPOT), solid(TEA_LID), solid(TEA_SPOUT), ribbon(TEA_H, 10)],
+    art: () => `<path d="${TEA_H}" fill="none" stroke="#173F4F" stroke-width="10" stroke-linecap="round"/><path d="${TEA_SPOUT}" fill="#0F6E74" stroke="#173F4F" stroke-width="2.5" stroke-linejoin="round"/><path d="${TEA_LID}" fill="#0F6E74" stroke="#173F4F" stroke-width="2.5"/><path d="${TEAPOT}" fill="#168C91"/>` +
+      clipped(TEAPOT, `<path d="M60 0V-90H20Q48-40 14 0z" fill="#0F6E74" opacity=".6"/><path d="M-60-50Q0-34 60-50V-30Q0-14-60-30z" fill="#FFF3D6"/><path d="M-60-40Q0-24 60-40" fill="none" stroke="#173F4F" stroke-width="6" stroke-dasharray="0 13" stroke-linecap="round"/>
+        <path d="M-38-62Q-32-74-18-78" fill="none" stroke="#FFFAF2" stroke-width="5" stroke-linecap="round" opacity=".8"/>`) + edge(`${TEAPOT}`),
+  },
+  glass: {
+    box: [-56, -124, 112, 150], polys: [solid(GLASS), solid(SAUCER), ribbon(GLASS_H, 6)],
+    art: () => `<path d="${GLASS_H}" fill="none" stroke="#3F93C4" stroke-width="6" stroke-linecap="round"/><path d="${SAUCER}" fill="#69B9E5" stroke="#173F4F" stroke-width="2.5" stroke-linejoin="round"/><path d="${GLASS}" fill="#FFFAF2"/>` +
+      clipped(GLASS, `<path d="M-40 0V-74H40V0z" fill="#E0703F"/><path d="M-40 0V-74H-8Q-2-40-10 0z" fill="#B9502B" opacity=".55"/><path d="M-40-74H40" stroke="#FBC4B6" stroke-width="4"/>`) + edge(`${GLASS}`),
+  },
+  lantern: {
+    box: [-72, -184, 144, 216], polys: [solid(LANT_BASE), solid(LANT_GLASS), solid(LANT_ROOF), ribbon(LANT_H, 6)],
+    art: () => `<path d="${LANT_H}" fill="none" stroke="#173F4F" stroke-width="6"/><path d="${LANT_GLASS}" fill="#FBE3A1"/>` +
+      clipped(LANT_GLASS, `<path d="M-40 0V-100H-12V0z" fill="#F47762" opacity=".75"/><path d="M12 0V-100H40V0z" fill="#69B9E5" opacity=".85"/><path d="M-12-100V0M12-100V0" stroke="#173F4F" stroke-width="3"/>`) +
+      `${edge(`${LANT_GLASS}`)}<path d="${LANT_ROOF + LANT_BASE}" fill="#A879C8" stroke="#173F4F" stroke-width="2.5" stroke-linejoin="round"/>`,
+  },
+  brushes: {
+    box: [-78, -188, 156, 220], polys: [solid(JAR), ...STICKS.map(d => ribbon(d, 7)), ...TIPS.map(solid)],
+    art: () => `<g fill="none" stroke-width="7"><path d="${STICKS[0]}" stroke="#173F4F"/><path d="${STICKS[1]}" stroke="#DDA777"/><path d="${STICKS[2]}" stroke="#A879C8"/></g><path d="${TIPS.join('')}" fill="#F47762" stroke="#173F4F" stroke-width="2"/><path d="${JAR}" fill="#FFFBEF"/>` +
+      clipped(JAR, `<path d="M-40 0V-62H-18L-12 0z" fill="#F1DDB4"/><path d="M-40-18H40V-38H-40z" fill="#168C91"/><path d="M8-38q3 12 0 28a5 5 0 0 1-9 0q-3-12 0-28z" fill="#173F4F"/>`) + edge(`${JAR}`),
+  },
+  cactus: {
+    box: [-78, -184, 156, 216], polys: [solid(CAC_POT), solid(TRUNK), ...ARMS.map(d => ribbon(d, 18)), ...ARM_TIPS.map(solid)],
+    art: () => `<path d="${ARMS.join('')}" fill="none" stroke="#173F4F" stroke-width="21" stroke-linecap="round"/><path d="${ARMS.join('')}" fill="none" stroke="#3B9C74" stroke-width="16" stroke-linecap="round"/><path d="${TRUNK}" fill="#3B9C74" stroke="#173F4F" stroke-width="2.5"/><path d="M-6-62V-126M6-62V-126M-48-86V-98M50-78V-104" stroke="#8CCBA3" stroke-width="3" stroke-dasharray="6 7" stroke-linecap="round"/><path d="${CAC_POT}" fill="#F47762"/>` +
+      clipped(CAC_POT, `<path d="M-40 0V-38H-18L-10 0z" fill="#D4553F" opacity=".7"/><path d="M-40-36H40" stroke="#D4553F" stroke-width="5"/>`) + edge(`${CAC_POT}`),
+  },
+  plant: {
+    box: [-104, -184, 196, 208], polys: [solid(PLANT), ribbon(STEM, 6), ...LEAVES.split(/(?<=Z)/).map(solid), solid(DISH)],
+    art: () => `<path d="${STEM}" stroke="#173F4F" stroke-width="6"/><path d="${PLANT}" fill="#3B9C74"/>` +
+      clipped(PLANT, `<path d="M20-200H100V-128Q60-122 22-138z" fill="#F47762"/><path d="M24-139Q50-122 76-130" fill="none" stroke="#173F4F" stroke-width="2.5"/>
+        <path d="M-96-90Q-30-92 46-112M-52-98L-40-118M-24-100L-10-124M4-104L20-126M-44-95L-28-80M-14-98L4-78M14-104L34-86" fill="none" stroke="#8CCBA3" stroke-width="3" stroke-linecap="round"/>`) +
+      `${edge(`${PLANT}`)}<path d="${LEAVES}" fill="#8CCBA3" stroke="#173F4F" stroke-width="2" stroke-linejoin="round"/><path d="${DISH}" fill="#F47762" stroke="#173F4F" stroke-width="2.5" stroke-linejoin="round"/>`,
+  },
+  wing: {
+    box: [-72, -208, 128, 230], polys: [solid(WING), ribbon(POST, 5), solid(FOOT)],
+    art: () => `<path d="${POST}" stroke="#C88758" stroke-width="5"/><path d="${WING}" fill="#E9BE94"/>` +
+      clipped(WING, `<path d="M14-112Q6-146-26-172M4-112Q-10-138-40-152M-6-112Q-20-126-44-136" fill="none" stroke="#C88758" stroke-width="2.5" stroke-linecap="round"/>`) +
+      `<path d="${WING}" fill="none" stroke="#7A4526" stroke-width="2.5" stroke-linejoin="round"/><path d="${FOOT}" fill="#DDA777" stroke="#7A4526" stroke-width="2"/>`,
+  },
+  square: {
+    box: [-68, -124, 136, 148], polys: [solid(SQUARE)],
+    art: () => `<path d="${SQUARE}" fill="#F47762"/><path d="M-54 0V-108H-38V0z" fill="#D4553F" opacity=".6"/><path d="M-28-82Q0-90 44-82M-28-54Q6-46 44-54M-28-26Q10-34 44-26" fill="none" stroke="#D4553F" stroke-width="3" stroke-linecap="round"/>${edge(`${SQUARE}`)}`,
+  },
+  triangle: {
+    box: [-72, -152, 144, 176], polys: [solid(TRIANGLE), ribbon(TRI_POST, 6), solid(TRI_FOOT)],
+    art: () => `<path d="${TRI_POST}" stroke="#C88758" stroke-width="6"/><path d="${TRI_FOOT}" fill="#DDA777" stroke="#7A4526" stroke-width="2"/><path d="${TRIANGLE}" fill="#168C91"/>` +
+      clipped(TRIANGLE, `<path d="M-60-80L0-132L-12-80z" fill="#173F4F" opacity=".35"/><path d="M-12-94H26M2-108H14" stroke="#5CC0C0" stroke-width="3" stroke-linecap="round"/>`) + edge(`${TRIANGLE}`),
+  },
+  globe: {
+    box: [-62, -146, 132, 172], polys: [solid(G_BASE), solid(G_BALL), solid(G_KNOB), ribbon(G_ARC, 8)],
+    art: () => `<path d="${G_ARC}" fill="none" stroke="#C88758" stroke-width="8"/><path d="${G_KNOB}" fill="#F4C542" stroke="#C88758" stroke-width="2"/><path d="${G_BASE}" fill="#DDA777" stroke="#7A4526" stroke-width="2"/><path d="${G_BALL}" fill="#69B9E5"/>` +
+      clipped(G_BALL, `<path d="M-40-30V-104H-18Q-32-62-10-24z" fill="#3F93C4" opacity=".7"/><path d="M-22-92q18-10 26 4t-8 18-24-4zM6-60q20-8 26 6t-12 22-16-10zM-26-54q14-4 16 8t-10 12z" fill="#8CCBA3"/>`) + edge(`${G_BALL}`),
+  },
+  hourglass: {
+    box: [-60, -150, 120, 176], polys: [solid(H_LOW), solid(H_TOP), solid(H_GLASS)],
+    art: () => `<path d="${H_GLASS}" fill="#FFFAF2"/>` +
+      clipped(H_GLASS, `<path d="M-40-10V-22Q0-52 40-22V-10zM-30-92H30L6-62H-6z" fill="#F47762"/><path d="M0-64V-30" stroke="#F47762" stroke-width="3"/>`) + `${edge(`${H_GLASS}`)}<path d="${H_LOW + H_TOP}" fill="#DDA777" stroke="#7A4526" stroke-width="2" stroke-linejoin="round"/>`,
+  },
+  petalA: {
+    box: [-82, -140, 130, 166], polys: [solid(PETAL_A), solid(P_FOOT), ribbon(P_STICK, 5)],
+    art: () => `<path d="${P_STICK}" stroke="#C88758" stroke-width="5"/><path d="${P_FOOT}" fill="#DDA777" stroke="#7A4526" stroke-width="2"/><path d="${PETAL_A}" fill="#F4C542"/>` +
+      clipped(PETAL_A, `<path d="M-60 0V-120H-22L-2 0z" fill="#D99A1C" opacity=".6"/>`) + edge(`${PETAL_A}`),
+  },
+  petalB: {
+    box: [-52, -132, 112, 158], polys: [solid(PETAL_B), solid(P_FOOT), ribbon(P_STICK, 5)],
+    art: () => `<path d="${P_STICK}" stroke="#C88758" stroke-width="5"/><path d="${P_FOOT}" fill="#DDA777" stroke="#7A4526" stroke-width="2"/><path d="${PETAL_B}" fill="#A879C8"/>` +
+      clipped(PETAL_B, `<path d="M-60 0V-120H8L-8 0z" fill="#8455A6" opacity=".6"/>`) + edge(`${PETAL_B}`),
+  },
+  // كل صندوق: [من يسار، إلى يمين، من أسفل، إلى أعلى، من خلف، إلى أمام، الطبقة، اللون]
+  chair: {
+    box: [-82, -190, 164, 240],
+    boxes: [
+      [-35,-26,0,58,-33,-24,0], [26,35,0,58,-33,-24,0], [-35,-26,0,58,24,33,0], [26,35,0,58,24,33,0],
+      [-37,37,58,67,-35,35,1,'seat'],
+      [-35,-26,67,152,-33,-25,2], [26,35,67,152,-33,-25,2], [-26,26,92,106,-32,-26,2], [-26,26,128,146,-32,-26,2],
+    ],
+  },
+};
+SHAPES.pot = { polys: [solid(POT)] };
+const NAMES = { vase: 'المزهرية', mug: 'الكوب', chair: 'الكرسي', dallah: 'الدلّة', teapot: 'الإبريق', glass: 'الكوب', lantern: 'الفانوس', brushes: 'الفرش', cactus: 'الصبّارة', plant: 'النبتة', wing: 'القطعة الخشبية', square: 'المربع', globe: 'الكرة', hourglass: 'الساعة الرملية', petalA: 'القطعة الصفراء', petalB: 'القطعة البنفسجية', triangle: 'المثلث', lamp: 'المصباح' };
+
+const turnPoint = (o, a, h, b) => {                    // نقطة من العنصر بعد دورانه ووضعه في الغرفة
+  const r = (o.a || 0) * Math.PI / 180, k = o.size || 1;
+  a *= k; h *= k; b *= k;
+  return [o.x + a * Math.cos(r) + b * Math.sin(r), h, o.z - a * Math.sin(r) + b * Math.cos(r)];
+};
+function drawBoxes(o, lamp) {
+  const wood = [[166,104,60],[240,190,140]], seat = [[15,110,116],[72,190,190]];
+  const lx = lamp.x - o.x, lz = lamp.z - o.z, ll = Math.hypot(lx, lz);
+  return SHAPES[o.type].boxes
+    .map(b => ({ b, key: b[6] * 1e4 + turnPoint(o, (b[0]+b[1])/2, 0, (b[4]+b[5])/2)[2] }))
+    .sort((p, q) => p.key - q.key)
+    .map(({ b: [a0,a1,h0,h1,b0,b1,,kind] }) => {
+      const tone = kind ? seat : wood;
+      const face = (pts, light) => `<path d="${toPath(pts.map(p => { const w = turnPoint(o, ...p); return toScreen(w[0], w[2], w[1]); }))}" fill="rgb(${tone[0].map((c, i) => Math.round(mix(c, tone[1][i], light)))})"/>`;
+      const sides = [[a0,b1,a1,b1,0,1],[a1,b1,a1,b0,1,0],[a1,b0,a0,b0,0,-1],[a0,b0,a0,b1,-1,0]];
+      return sides.map(([p,q,r,s,na,nb]) => {
+        const [nx,,nz] = turnPoint({ x: 0, z: 0, a: o.a }, na, 0, nb);
+        return nz > 0.001 ? face([[p,h0,q],[r,h0,s],[r,h1,s],[p,h1,q]], clamp((nx*lx + nz*lz)/ll, 0, 1) * 0.75) : '';
+      }).join('') + face([[a0,h1,b0],[a1,h1,b0],[a1,h1,b1],[a0,h1,b1]], 1);
+    }).join('');
+}
+function drawObject(o, lamp, moving) {
+  const s = SHAPES[o.type];
+  // القطع المتحركة وحدها لها حافة فاتحة كالملصق، فتتميز عن الديكور
+  const cut = 'stroke="#FFFBEF" stroke-width="11" stroke-linejoin="round" fill="#FFFBEF"';
+  if (s.boxes) { const art = drawBoxes(o, lamp); return (moving ? `<g ${cut}>${art}</g>` : '') + `<g stroke="#173F4F" stroke-width="1.8" stroke-linejoin="round">${art}</g>`; }
+  return `<g transform="${place(o)}">${moving ? `<path ${cut} d="${s.polys.map(p => toPath(p.map(([x, h]) => [x, -h]))).join('')}"/>` : ''}${s.art()}</g>`;
+}
+
+/* ═════ ٤. منطق الظل المشترك ═════
+   شعاع يخرج من المصباح، يمر بكل نقطة من العنصر، ويصل إلى الجدار. */
+function castPoint(lamp, x, h, z) {
+  const k = lamp.z / (lamp.z - z);                     // أقرب للمصباح = ظل أكبر
+  return [lamp.x + (x - lamp.x) * k, lamp.h + (h - lamp.h) * k];
+}
+function hull(pts) {                                   // الحد الخارجي لظل الصندوق
+  pts = [...pts].sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  const half = list => {
+    const r = [];
+    for (const p of list) {
+      while (r.length > 1 && (r.at(-1)[0]-r.at(-2)[0])*(p[1]-r.at(-2)[1]) <= (r.at(-1)[1]-r.at(-2)[1])*(p[0]-r.at(-2)[0])) r.pop();
+      r.push(p);
+    }
+    return r.slice(0, -1);
+  };
+  return [...half(pts), ...half(pts.reverse())];
+}
+const sameWay = p => p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0]*b[1] - b[0]*a[1]; }, 0) < 0 ? [...p].reverse() : p;
+function castShadow(o, lamp) {                         // يعيد أشكال ظل قطعة واحدة على مستوى الجدار
+  const s = SHAPES[o.type];
+  return (s.boxes
+    ? s.boxes.map(([a0,a1,h0,h1,b0,b1]) => hull([a0,a1].flatMap(a => [h0,h1].flatMap(h => [b0,b1].map(b => castPoint(lamp, ...turnPoint(o, a, h, b)))))))
+    : s.polys.map(poly => poly.map(([x, h]) => castPoint(lamp, o.x + x * (o.size || 1), h * (o.size || 1), o.z)))
+  ).map(sameWay);
+}
+const wallPath = polys => polys.map(p => toPath(p.map(([x, y]) => [CX + x, FLOOR - y]))).join('');
+function floorPath(polys, lamp) {                      // ما ينزل تحت خط الجدار يقع على الأرض
+  return polys.map(p => {
+    const low = [];
+    p.forEach((a, i) => {
+      const b = p[(i + 1) % p.length];
+      if (a[1] <= 0) low.push(a);
+      if ((a[1] < 0 && b[1] > 0) || (a[1] > 0 && b[1] < 0)) low.push([mix(a[0], b[0], a[1] / (a[1] - b[1])), 0]);
+    });
+    return low.length < 3 ? '' : toPath(low.map(([x, y]) => { const u = lamp.h / (lamp.h - y); return toScreen(mix(lamp.x, x, u), lamp.z * (1 - u)); }));
+  }).join('');
+}
+
+/* مقارنة الظلين كما يراهما اللاعب: نلوّن كلًّا منهما على شبكة، ثم نحسب المشترك ÷ المجموع */
+const CELL = 4, GX = 290, GY = 110;
+function rasterize(polys) {
+  const m = new Uint8Array(GX * GY);
+  for (const p of polys) for (let r = 0; r < GY; r++) {
+    const y = (r + 0.5) * CELL, xs = [];
+    p.forEach((a, i) => { const b = p[(i + 1) % p.length]; if ((a[1] <= y) !== (b[1] <= y)) xs.push(mix(a[0], b[0], (y - a[1]) / (b[1] - a[1]))); });
+    xs.sort((a, b) => a - b);
+    for (let i = 0; i + 1 < xs.length; i += 2)
+      for (let c = Math.max(0, Math.ceil(xs[i] / CELL + GX / 2 - 0.5)); c < GX && (c + 0.5 - GX / 2) * CELL <= xs[i + 1]; c++) m[r * GX + c] = 1;
+  }
+  return m;
+}
+function overlap(a, b) {
+  let both = 0, any = 0;
+  for (let i = 0; i < a.length; i++) { both += a[i] & b[i]; any += a[i] | b[i]; }
+  return any ? both / any : 0;
+}
+
+/* ═════ ٥. من قيمة التحكم إلى مشهد كامل ═════ */
+function sceneOf(level, v) {
+  const c = level.control, lamp = { ...level.lamp }, base = { x: 0, z: 0, a: 0 };
+  if (c.moves === 'objects') {
+    if (c.lampZone) Object.assign(lamp, { x: v.xl, z: v.zl });
+    const pick = (o, i) => Object.fromEntries(['x', 'z', 'a'].filter(k => k + i in v).map(k => [k, v[k + i]]));
+    return { lamp, objects: level.objects.map((o, i) => ({ ...base, ...o, ...pick(o, i) })) };
+  }
+  if (c.moves === 'pick') return { lamp, objects: v.p < 0 ? [] : [{ ...base, ...level.objects[v.p], x: v.x, z: v.z }] };
+  if (c.type === 'path') v = { x: mix(c.a.x, c.b.x, v.u), z: mix(c.a.z, c.b.z, v.u) };
+  const object = { ...base, ...level.object };
+  Object.assign(c.moves === 'lamp' ? lamp : object, v);
+  return { lamp, objects: [object] };
+}
+const moversOf = (l, s) => l.control.moves === 'lamp' ? [s.lamp] : l.control.lampZone ? [...s.objects, s.lamp] : s.objects;
+const zoneOf = (c, i) => c.zones ? c.zones[i] || c.lampZone : c;   // حدود القطعة i، وما بعد آخر قطعة هو المصباح
+const turnKey = c => c.type === 'turn' ? 'a' : 'a' + c.turn;
+const wrap = a => ((a % 360) + 540) % 360 - 180;
+const difference = (goal, v) => Object.fromEntries(Object.keys(goal).map(k => [k, k[0] === 'a' ? wrap(goal[k] - v[k]) : goal[k] - v[k]]));
+/* حدود يمين ويسار عند بُعد معيّن: تضيق قرب المصباح حتى لا يخرج الظل الكبير من الجدار */
+function edges(c, lamp, z) {
+  const far = c.wall === undefined ? null : lamp.x + (c.wall - lamp.x) * (1 - z / lamp.z);
+  return [far !== null && c.wall < 0 ? Math.max(c.x0, far) : c.x0, far !== null && c.wall > 0 ? Math.min(c.x1, far) : c.x1];
+}
+function limit(c, v) {
+  if (c.type === 'area') {
+    const out = { ...v };
+    for (const k of Object.keys(v)) { const n = zoneOf(c, k.slice(1)); if (k[0] === 'z') out[k] = clamp(v[k], n.z0, n.z1); }
+    for (const k of Object.keys(v)) if (k[0] === 'x') out[k] = clamp(v[k], ...edges(zoneOf(c, k.slice(1)), level.lamp, out['z' + k.slice(1)]));
+    for (const k of Object.keys(v)) if (k[0] === 'a') out[k] = ((v[k] % 360) + 360) % 360;
+    return out;
+  }
+  if (c.type === 'path') return { u: clamp(v.u, 0, 1) };
+  return { a: ((v.a % 360) + 360) % 360 };
+}
+
+/* ═════ ٦أ. مرسم الفنانة: أدوات الرسم اليدوي والديكور ═════
+   كل ما في هذا القسم زينة فقط. يُرسم في طبقة خلفية لا تستقبل اللمس، ولا علاقة له بحلول الألغاز.
+   لإضافة غرفة لمرحلة جديدة: أضيفي دالة في ROOMS واستخدمي الأدوات الجاهزة هنا. */
+const C = {
+  cream: '#FFF3D6', paper: '#FFFBEF', ink: '#173F4F', teal: '#168C91', tealD: '#0F6E74', tealL: '#A9DAD6',
+  coral: '#F47762', coralD: '#D4553F', coralL: '#FBC4B6', sun: '#F4C542', sunD: '#D99A1C', sunL: '#FBE3A1',
+  sky: '#69B9E5', skyD: '#3F93C4', skyL: '#C4E5F6', violet: '#A879C8', violetD: '#8455A6', violetL: '#DCC5EA',
+  wood: '#C88758', woodD: '#9A5B34', woodL: '#E2B083', leaf: '#3B9C74', leafD: '#24775A', leafL: '#8CCBA3',
+};
+/* خط اليد: نأخذ شكلًا بسيطًا ونمنح حوافه تفاوتًا خفيفًا ثابتًا لا يتغير في كل مرة */
+let handSeed = 7;
+const random = () => { handSeed = (handSeed * 16807) % 2147483647; return handSeed / 2147483647; };
+function hand(d, amp = 0.9, step = 6) {
+  return d.match(/M[^M]*/g).map(sub => {
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', sub);
+    const len = p.getTotalLength(), closed = /z\s*$/i.test(sub), n = clamp(Math.ceil(len / step), closed ? 9 : 3, 150);
+    const wave = () => { const m = Math.max(1, Math.round(len / 90)) + Math.floor(random() * 3), a = random() * 6.3, b = random() * 6.3; return t => (Math.sin(t * m * 6.283 + a) * 0.65 + Math.sin(t * (m * 2 + 1) * 6.283 + b) * 0.35) * amp; };
+    const wx = wave(), wy = wave(), q = Array.from({ length: closed ? n : n + 1 }, (_, i) => { const o = p.getPointAtLength(len * i / n); return [o.x + wx(i / n), o.y + wy(i / n)]; });
+    const f = v => v.toFixed(1), mid = (a, b) => f((a[0] + b[0]) / 2) + ' ' + f((a[1] + b[1]) / 2), pt = a => f(a[0]) + ' ' + f(a[1]);
+    if (closed) return 'M' + mid(q[n - 1], q[0]) + q.map((a, i) => 'Q' + pt(a) + ' ' + mid(a, q[(i + 1) % n])).join('') + 'Z';
+    return 'M' + pt(q[0]) + q.slice(1, -1).map((a, i) => 'Q' + pt(a) + ' ' + (i === n - 2 ? pt(q[n]) : mid(a, q[i + 2]))).join('');
+  }).join('');
+}
+const box = (x, y, w, h) => `M${x} ${y}H${x + w}V${y + h}H${x}Z`;
+const oval = (x, y, a, b = a) => `M${x - a} ${y}A${a} ${b} 0 1 1 ${x + a} ${y}A${a} ${b} 0 1 1 ${x - a} ${y}Z`;
+/* fill: شكل ملوّن وفوقه خط حبر لا ينطبق عليه تمامًا، كالرسم بالغواش.  line: خط فقط.  wash: ضربات فرشاة شفافة */
+const line = (d, color = C.ink, w = 2, o = 1) => `<path d="${hand(d, 0.7)}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${o < 1 ? ` opacity="${o}"` : ''}/>`;
+const flat = (d, color, o = 1) => `<path d="${hand(d)}" fill="${color}"${o < 1 ? ` opacity="${o}"` : ''}/>`;
+const fill = (d, color, w = 1.9) => flat(d, color) + line(d, C.ink, w, 0.72);
+const wash = (x, y, w, h, color, o = 0.3) => {
+  const n = Math.max(2, Math.round(h / 13)), t = h / n;
+  return `<g opacity="${o}">` + Array.from({ length: n }, (_, i) => line(`M${x + random() * w * 0.12} ${y + t * (i + 0.5)}L${x + w - random() * w * 0.16} ${y + t * (i + 0.5) - 2}`, color, t * 1.12)).join('') + '</g>';
+};
+const at = (x, y, s, inner, r = 0) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})">${inner}</g>`;
+const sway = (x, y, inner, sec = 6, kind = 'sway') => `<g class="${kind}" style="transform-origin:${x}px ${y}px;animation-duration:${sec}s">${inner}</g>`;
+const side = (need, inner) => `<g data-need="${need}">${inner}</g>`;   // يظهر فقط إن اتسعت الشاشة له كاملًا
+
+/* توقيع صاحبة المرسم: طائر صغير يتكرر في كوبها ودفاترها ولوحاتها */
+const BIRD = 'M-20 3C-18-12-5-18 7-14C11-22 24-22 26-11L34-8L26-5C24 6 9 12-4 10L-25 15L-17 5Z', BIRD_WING = 'M-9-4C0-11 10-8 12 0C4 7-6 5-9-4Z';
+const bird = (color, wing, ink = 2) => (ink ? fill(BIRD, color, ink) : flat(BIRD, color)) + flat(BIRD_WING, wing) + `<circle cx="18" cy="-12" r="2.2" fill="${C.ink}"/>`;
+const birdLine = (color, w = 2) => line(BIRD, color, w) + line('M-9-4C0-11 10-8 12 0C4 7-6 5-9-4', color, w) + `<circle cx="18" cy="-12" r="1.8" fill="${color}"/>`;
+
+const splat = (x, y, s, color) => at(x, y, s, flat('M-13 2C-16-9-4-15 5-11C15-13 18-1 12 6C6 14-10 13-13 2Z', color) + flat(oval(21, -7, 3), color) + flat(oval(-20, 9, 2.4), color) + flat(oval(15, 14, 2), color));
+/* وعاء فرش: قاعدته عند (0,0) */
+const jar = (color, band, paints, h = 48) => {
+  const n = paints.length;
+  return paints.map((p, i) => {
+    const a = (i - (n - 1) / 2) * 15, L = 42 + ((i * 7) % 4) * 9;
+    return `<g transform="translate(${(i - (n - 1) / 2) * 7} ${-h + 10}) rotate(${a})">` + line(`M0 0V${-L}`, i % 2 ? C.woodL : C.woodD, 5) + line(`M0 ${-L + 8}V${-L}`, '#C9D3D6', 6) + fill(`M-5 ${-L}C-8 ${-L - 12}-2 ${-L - 17} 0 ${-L - 25}C3 ${-L - 17} 8 ${-L - 12} 5 ${-L}Z`, p, 1.5) + '</g>';
+  }).join('') + fill(`M-21 0H21L24 ${-h}H-24Z`, color) + flat(`M-22 ${-h * 0.35}H22L23 ${-h * 0.62}H-23Z`, band) + line(`M-15 ${-h + 8}V-9`, '#fff', 3, 0.5);
+};
+/* أنبوب ألوان مستلقٍ، وغطاؤه مفتوح إن أردنا */
+const tube = (color, open) => fill('M-30-9H16L24-5V5L16 9H-30Z', C.paper) + flat('M-22-8H8V8H-22Z', color) + fill('M-36-11H-29V11H-36Z', '#D7DEDC') +
+  (open ? flat('M24-4C36-8 40 2 50-2C58-2 57 8 48 8C38 9 34 4 24 4Z', color) + at(40, 20, 1, fill(box(-6, -5, 12, 10), C.ink)) : fill(box(24, -6, 11, 12), C.ink));
+/* دفتر اسكتشات مفتوح على رسمة لم تكتمل */
+const sketchbook = () => fill('M-62-4L-54-50C-34-56-14-54 0-48C14-54 34-56 54-50L62-4C40-10 18-8 0-2C-18-8-40-10-62-4Z', C.paper) + line('M0-48V-2', C.ink, 1.8, 0.5) +
+  at(-29, -26, 0.72, birdLine('#6F7F86', 2.4)) + line('M14-38C22-44 34-42 38-34M16-24H42M18-16H34', '#6F7F86', 1.8, 0.8) + flat('M40-36C46-40 50-32 45-28C40-26 37-32 40-36Z', C.coral, 0.8) + line('M44-10L72-34', C.sunD, 4.5) + line('M44-10L48-13.5', C.ink, 4);
+const ART = {                                          // أعمالها: تُرسم داخل إطار 100×100
+  bird: () => flat(box(0, 0, 100, 100), C.sunL) + wash(4, 60, 92, 36, C.leafL, 0.9) + line('M10 74Q50 58 92 66', C.woodD, 4) + at(50, 52, 1.35, bird(C.teal, C.sun, 1.8)),
+  hills: () => flat(box(0, 0, 100, 100), C.skyL) + flat(oval(70, 30, 13), C.sun) + flat('M0 62C24 36 44 54 62 58C78 48 90 50 100 56V100H0Z', C.violet) + flat('M0 80C30 62 66 78 100 70V100H0Z', C.teal),
+  flower: () => flat(box(0, 0, 100, 100), C.coralL) + line('M50 92Q46 70 50 48', C.leafD, 5) + flat('M50 78Q28 76 24 58Q46 58 50 78Z', C.leaf) + [0, 60, 120, 180, 240, 300].map(a => `<g transform="translate(50 38) rotate(${a})">${flat('M0 0C-12-8-9-24 0-26C9-24 12-8 0 0Z', a % 120 ? C.paper : C.violetL)}</g>`).join('') + flat(oval(50, 38, 8), C.sun),
+  abstract: () => flat(box(0, 0, 100, 100), C.paper) + wash(8, 10, 60, 30, C.coral, 0.95) + flat(oval(66, 54, 23), C.sun) + wash(14, 64, 74, 26, C.sky, 0.95) + line('M22 20L78 84', C.ink, 3),
+  start: () => flat(box(0, 0, 100, 100), C.paper) + wash(8, 58, 64, 30, C.skyL, 0.9) + line('M16 56C34 36 50 50 62 52C74 42 84 46 90 50M30 30a9 9 0 1 1 .1 .1', '#8A989D', 2) + wash(12, 76, 34, 14, C.leafL, 0.9),
+  leaf: () => flat(box(0, 0, 100, 100), C.tealL) + line('M50 92V20', C.leafD, 4) + [30, 48, 66].map(y => flat(`M50 ${y + 14}Q24 ${y + 12} 18 ${y - 8}Q46 ${y - 8} 50 ${y + 14}ZM50 ${y + 8}Q76 ${y + 6} 82 ${y - 14}Q54 ${y - 14} 50 ${y + 8}Z`, y === 48 ? C.leafL : C.leaf)).join(''),
+};
+/* لوحة: زاويتها العليا عند (0,0) */
+const canvas = (w, h, art, frame) => (frame ? fill(box(-7, -7, w + 14, h + 14), frame) : '') + `<svg width="${w}" height="${h}" viewBox="0 0 100 100" preserveAspectRatio="none">${ART[art]()}</svg>` + line(box(0, 0, w, h), C.ink, 2, 0.75);
+/* قصاصة مثبتة بشريط لاصق */
+const taped = (w, h, inner, tape, bg = C.paper) => fill(box(0, 0, w, h), bg, 1.5) + inner + flat(`M${w / 2 - 17}-8L${w / 2 + 16}-10L${w / 2 + 18} 5L${w / 2 - 15} 7Z`, tape, 0.85);
+const swatches = colors => colors.map((c, i) => wash(9, 13 + i * 17, 32 + (i % 2) * 7, 12, c, 1) + line(`M56 ${20 + i * 17}h${9 - i % 2 * 4}`, '#8A989D', 1.6)).join('');
+const cup = (color, dark) => line('M22-34C44-38 42-8 20-12', dark, 7) + fill('M-25 0H21C25-14 26-30 25-44H-29C-30-28-29-12-25 0Z', color) + at(-3, -20, 0.62, flat(BIRD, C.paper) + flat(BIRD_WING, C.sun));
+const cloth = (a, b, c) => fill('M-70 8C-58-10-40-16-22-10C-4-22 24-18 36-8C54-14 72-2 74 12C50 20 34 12 18 22C-6 30-24 18-40 22C-52 24-66 18-70 8Z', C.paper) + line('M-44 4C-28-4-14 8 2 0M20 4C32-4 44 4 54 2', C.ink, 1.6, 0.4) + splat(-38, 4, 0.7, a) + splat(6, 8, 0.85, b) + splat(46, 2, 0.6, c);
+const palette = () => fill('M-46 0C-48-24-18-34 12-30C42-26 54-8 44 8C36 20 22 8 12 14C2 24-42 24-46 0Z', C.woodL) + flat(oval(26, 0, 6, 4.5), C.wood) + [[-32, -4, C.coral], [-20, -16, C.sun], [0, -19, C.sky], [20, -17, C.violet], [-28, 11, C.leaf], [-6, 0, C.paper]].map(([x, y, c]) => flat(oval(x, y, 7, 5), c)).join('');
+/* نباتات: قاعدة الأصيص عند (0,0)، وأوراقها تهتز بخفة */
+const leafShape = (L, w) => `M0 0C${-w} ${-L * 0.3} ${-w} ${-L * 0.75} 0 ${-L}C${w} ${-L * 0.75} ${w} ${-L * 0.3} 0 0Z`;
+function plant(pot, dark, leaves, h = 44) {
+  return leaves.map(([a, L, w, c], i) => `<g transform="translate(0 ${-h + 4}) rotate(${a})">` + sway(0, 0, fill(leafShape(L, w), c, 1.7) + line(`M0-6V${-L * 0.86}`, C.leafD, 1.8, 0.6), 5 + i * 0.7) + '</g>').join('') +
+    fill(`M-20 0H20L26 ${-h}H-26Z`, pot) + fill(box(-29, -h - 6, 58, 12), dark) + line(`M-14-9L-17 ${-h + 14}`, '#fff', 3, 0.35);
+}
+const BUSH = [[-58, 74, 15, C.leaf], [58, 70, 15, C.leafD], [-30, 98, 17, C.leafD], [32, 94, 17, C.leaf], [0, 112, 17, C.leafL]];
+const hanging = (pot, y0) => line(`M0 ${y0}L0 0M0 0L-32 56M0 0L32 56`, C.woodD, 2.5) +
+  [[-26, 60, 58, -12], [-10, 70, 78, 6], [12, 70, 66, -5], [27, 60, 82, 12]].map(([x, y, L, b], i) => sway(x, y, line(`M${x} ${y}C${x + b} ${y + L * 0.3} ${x - b} ${y + L * 0.7} ${x} ${y + L}`, C.leafD, 2.5) + [0.35, 0.65, 1].map((t, k) => flat(oval(x + (k % 2 ? 7 : -7), y + L * t, 9, 6.5), i % 2 ? C.leaf : C.leafL)).join(''), 6 + i)).join('') + fill('M-36 50H36C34 80 20 90 0 90C-20 90-34 80-36 50Z', pot) + line('M-28 62H28', '#fff', 4, 0.45);
+const shelf = (x, y, w) => fill(`M${x + 20} ${y + 9}V${y + 28}H${x + 28}V${y + 9}ZM${x + w - 28} ${y + 9}V${y + 28}H${x + w - 20}V${y + 9}Z`, C.woodD) + fill(box(x, y, w, 12), C.wood) + line(`M${x + 8} ${y + 4}H${x + w - 14}`, C.woodL, 2);
+const books = list => { let x = 0; return list.map(([w, h, c]) => { const b = fill(box(x, -h, w, h), c) + line(`M${x + 4} ${-h + 12}H${x + w - 4}`, C.paper, 3); x += w; return b; }).join(''); };
+const pennants = (x0, x1, y, dip, colors) => { const n = colors.length, f = t => [mix(x0, x1, t), y + dip * 4 * t * (1 - t)]; return line(`M${x0} ${y}Q${(x0 + x1) / 2} ${y + dip * 2} ${x1} ${y}`, C.woodD, 2.5) + colors.map((c, i) => { const [x, v] = f((i + 0.5) / n); return sway(x, v, fill(`M${x - 13} ${v}H${x + 13}L${x + 11} ${v + 27}L${x} ${v + 21}L${x - 11} ${v + 27}Z`, c, 1.5), 5 + (i % 3)); }).join(''); };
+
+/* نافذة تدخل منها الشمس، وستارة خفيفة يتحرك طرفها */
+function windowView(x, y, w, h, { cols = 2, curtain, sun = 0.7 } = {}) {
+  const view = flat(box(x, y, w, h), 'url(#gSky)') + flat(oval(x + w * sun, y + h * 0.34, Math.min(w, h) * 0.14), C.sun) + flat(oval(x + w * (sun > 0.5 ? 0.26 : 0.74), y + h * 0.24, w * 0.12, h * 0.05), '#fff', 0.85) +
+    flat(`M${x} ${y + h * 0.72}C${x + w * 0.24} ${y + h * 0.5} ${x + w * 0.44} ${y + h * 0.66} ${x + w * 0.6} ${y + h * 0.68}C${x + w * 0.78} ${y + h * 0.56} ${x + w * 0.9} ${y + h * 0.6} ${x + w} ${y + h * 0.66}V${y + h}H${x}Z`, C.leafL) + flat(`M${x} ${y + h * 0.86}Q${x + w * 0.5} ${y + h * 0.7} ${x + w} ${y + h * 0.84}V${y + h}H${x}Z`, C.leaf);
+  let bars = `M${x} ${y + h * 0.42}H${x + w}`;
+  for (let i = 1; i < cols; i++) bars += `M${x + w * i / cols} ${y}V${y + h}`;
+  let out = fill(box(x - 11, y - 11, w + 22, h + 22), C.paper) + view + line(bars, C.paper, 7) + line(box(x, y, w, h), C.ink, 1.8, 0.6) + fill(box(x - 20, y + h + 9, w + 40, 13), C.wood);
+  if (curtain) {
+    const [c, dark] = curtain, cloth = s => { const e = s < 0 ? x - 24 : x + w + 24, q = -s; return `M${e} ${y - 20}H${e + q * w * 0.36}C${e + q * w * 0.36} ${y + h * 0.4} ${e + q * w * 0.12} ${y + h * 0.62} ${e + q * 12} ${y + h * 0.72}C${e + q * 20} ${y + h * 0.9} ${e + q * 24} ${y + h + 6} ${e + q * 22} ${y + h + 26}H${e - q * 8}Z`; };
+    out += [-1, 1].map((s, i) => { const e = s < 0 ? x - 24 : x + w + 24, q = -s; return sway(e, y - 20, `<g opacity=".93">${fill(cloth(s), c, 1.7)}</g>` + line(`M${e + q * 12} ${y - 10}Q${e + q * 14} ${y + h * 0.4} ${e + q * 5} ${y + h * 0.66}M${e + q * w * 0.2} ${y - 10}Q${e + q * w * 0.2} ${y + h * 0.34} ${e + q * 14} ${y + h * 0.6}`, dark, 2.5, 0.8) + line(`M${e - q * 5} ${y + h * 0.73}H${e + q * 16}`, C.sun, 7), 7 + i, 'drape'); }).join('') + line(`M${x - 40} ${y - 23}H${x + w + 40}`, C.woodD, 7);
+  }
+  return out;
+}
+/* حزمة ضوء شمس ناعمة على الجدار والأرض، فاتحة دائمًا حتى لا تُظن ظلًا */
+const sunbeam = (x, w, dx) => `<path d="M${x} 250H${x + w}L${x + w + dx * 1.5} 760H${x + dx * 1.5 - 40}Z" fill="url(#gBeam)"/>`;
+
+/* أثاث */
+const crate = (inner = '') => inner + fill(box(-62, -52, 124, 52), C.woodL) + line('M-60-35H60M-60-18H60', C.woodD, 2, 0.7) + fill(box(-62, -52, 14, 52), C.wood) + fill(box(48, -52, 14, 52), C.wood);
+const easel = art => line('M-64 300L-8-40M64 300L8-40M0-30V250', C.woodD, 11) + fill(box(-88, 186, 176, 13), C.wood) + `<g transform="translate(-74 20)">${canvas(148, 164, art)}</g>` + fill(box(-16, 6, 32, 14), C.wood);
+const desk = (w, body, dark) => fill(`M14 12V150H28V12ZM${w - 28} 12V150H${w - 14}V12Z`, dark) + fill(box(18, 10, w - 36, 42), body) + flat(oval(w / 2, 31, 5), C.sun) + fill(box(0, 0, w, 14), C.wood) + line(`M10 5H${w - 18}`, C.woodL, 2) + splat(w * 0.24, 7, 0.34, C.coral) + splat(w * 0.62, 6, 0.28, C.sky);
+const cabinet = (w, h, body, dark, rows = 2) => fill(`M12 ${h - 2}V${h + 14}H22V${h - 2}ZM${w - 22} ${h - 2}V${h + 14}H${w - 12}V${h - 2}Z`, dark) + fill(box(4, 8, w - 8, h - 8), body) + Array.from({ length: rows }, (_, i) => { const H = (h - 18) / rows, y = 14 + i * H; return line(box(12, y, w - 24, H - 6), dark, 2.5) + flat(oval(w / 2, y + H / 2 - 3, 4.5), C.sun); }).join('') + fill(box(0, 0, w, 11), C.wood);
+const armchair = (c, d, pillow) => fill('M-88 150V170H-74V150ZM74 150V170H88V150Z', C.woodD) + fill('M-70 100V0C-70-44-46-58 0-58C46-58 70-44 70 0V100Z', c) + fill('M-104 60C-104 32-70 32-70 60V92H70V60C70 32 104 32 104 60V136C104 150 96 156 84 156H-84C-96 156-104 150-104 136Z', d) + at(0, 62, 1, fill('M-38-30C-14-36 14-36 38-30C44-8 44 14 38 32C14 38-14 38-38 32C-44 14-44-8-38-30Z', pillow) + at(-3, 4, 0.9, flat(BIRD, C.paper) + flat(BIRD_WING, C.coral)));
+
+/* الأرضية الخشبية والجدار، مشتركان بين كل الأركان */
+function shell(kind) {
+  let s = `<path d="M-3000-3000H3760V470H-3000Z" fill="${C.cream}"/>`;
+  s += wash(-380, 300, 420, 44, '#FFF9E8', 0.5) + wash(760, 250, 460, 44, '#FFF9E8', 0.5);
+  s += `<path d="M-3000 470H3760V3470H-3000Z" fill="${C.wood}"/>`;
+  s += [[-380, 494, 520], [260, 520, 430], [620, 560, 520], [-260, 610, 460], [180, 700, 560], [-420, 770, 520], [560, 800, 470], [40, 880, 620]].map(([x, y, w]) => wash(x, y, w, 20, '#D79A6B', 0.5)).join('');
+  if (kind === 'long') {
+    const ys = [470, 506, 552, 612, 690, 790, 915, 1070];
+    s += ys.slice(1).map(y => `<path d="M-3000 ${y}H3760" stroke="#A66A40" stroke-width="2.5" opacity=".6"/>`).join('');
+    ys.slice(0, -1).forEach((y, r) => { let d = ''; for (let x = -1500 + (r % 2) * 150; x < 1500; x += 300) { const f = v => CX + x * (1 + (v - 470) / 900); d += `M${f(y).toFixed(0)} ${y}L${f(ys[r + 1]).toFixed(0)} ${ys[r + 1]}`; } s += `<path d="${d}" stroke="#A66A40" stroke-width="2.2" opacity=".55"/>`; });
+  } else {
+    let d = ''; for (let x = -1520; x <= 1520; x += 95) d += `M${CX + x} 470L${CX + x * 1.9} 1270`;
+    s += `<path d="${d}" stroke="#A66A40" stroke-width="2.3" opacity=".55"/>`;
+  }
+  return s + `<path d="M-3000 454H3760V470H-3000Z" fill="${C.paper}"/>` + `<path d="M-3000 454H3760M-3000 470H3760" stroke="#D9A877" stroke-width="2"/>`;
+}
+
+/* ═════ ٦ب. أركان المرسم: ركن لكل مرحلة، ولكل ركن مجموعته اللونية ═════
+   المنطقة الهادئة: الجدار تحت y=235 حيث تقع الظلال. الزينة فوقها أو خارج مدى الظلال. */
+const ROOMS = {
+  /* 1 — زاوية الحامل: مرجاني وفيروزي */
+  easel: () => shell() + sunbeam(560, 160, -90) +
+    windowView(578, 62, 138, 158, { curtain: [C.coralL, C.coral] }) +
+    at(48, 58, 1, taped(82, 100, swatches([C.coral, C.sun, C.teal, C.sky, C.violet]), C.sun), -4) + at(142, 66, 1, taped(72, 66, at(33, 38, 0.86, birdLine('#5E7078', 2.6)), C.coral), 5) + at(352, 54, 1, canvas(88, 106, 'hills', C.teal)) +
+    at(462, 78, 1, taped(66, 82, `<svg width="66" height="82" viewBox="0 0 100 100" preserveAspectRatio="none">${ART.leaf()}</svg>`, C.violet), -3) +
+    at(116, 806, 1.15, crate(at(-30, -50, 1, jar(C.teal, C.sun, [C.coral, C.violet, C.sky, C.sun])) + at(26, -50, 0.86, jar(C.coral, C.paper, [C.teal, C.sun, C.leaf])))) + at(234, 806, 0.9, tube(C.coral, true), -8) + splat(214, 756, 0.8, C.sky) +
+    side(330, at(-210, 300, 1, easel('start')) + at(-108, 618, 1, palette())) + side(280, at(920, 618, 1.5, plant(C.coral, C.coralD, BUSH)) + at(1000, 470, 1, '')),
+  /* 2 — طاولة الرسم: أصفر وفيروزي */
+  table: () => shell('long') + sunbeam(70, 170, 110) +
+    windowView(62, 60, 148, 156, { curtain: [C.sunL, C.sunD], sun: 0.36 }) +
+    shelf(268, 166, 230) + at(304, 166, 0.92, jar(C.coral, C.sunL, [C.teal, C.violet, C.sun])) + at(362, 166, 0.78, jar(C.sky, C.paper, [C.coral, C.leaf])) + at(396, 166, 0.9, books([[17, 58, C.teal], [14, 48, C.sun], [18, 64, C.violet]])) + at(470, 166, 0.56, plant(C.sun, C.sunD, BUSH)) +
+    at(548, 54, 1, taped(82, 102, swatches([C.sun, C.sunD, C.teal, C.leaf, C.sky]), C.coral), 4) + at(650, 66, 1, taped(82, 74, at(38, 42, 0.96, bird(C.sun, C.coral, 1.8)), C.teal), -5) +
+    at(560, 366, 1, desk(186, C.teal, C.tealD) + at(66, 0, 0.88, sketchbook()) + at(146, 0, 0.9, jar(C.sun, C.coral, [C.violet, C.teal, C.coral, C.sky], 44))) +
+    at(98, 780, 1, cloth(C.sun, C.teal, C.coral)) + at(206, 800, 0.95, tube(C.teal, true), 6) + at(158, 822, 0.9, tube(C.sun, false), -12) +
+    side(300, at(-190, 612, 1.6, plant(C.teal, C.tealD, BUSH)) + at(-150, 90, 1, canvas(104, 128, 'bird', C.sun))) + side(290, at(850, 430, 1, desk(190, C.sun, C.sunD) + at(52, 0, 1, cup(C.coral, C.coralD)) + at(126, 0, 1.1, jar(C.teal, C.paper, [C.coral, C.sun, C.violet])))),
+  /* 3 — ركن اللوحات: بنفسجي ومرجاني */
+  canvases: () => shell() + sunbeam(330, 150, 60) +
+    windowView(312, 56, 150, 148, { curtain: [C.violetL, C.violet] }) +
+    at(54, 58, 1, canvas(94, 118, 'flower', C.violet)) + at(178, 82, 1, canvas(70, 78, 'abstract', C.sun)) + at(520, 78, 1, canvas(72, 84, 'bird', C.teal)) + at(630, 54, 1, canvas(96, 116, 'hills', C.coral)) +
+    at(30, 366, 1, canvas(86, 124, 'start', C.woodL), -5) + at(96, 414, 1, canvas(74, 92, 'leaf', null), 4) + at(596, 346, 1, canvas(110, 146, 'abstract', C.wood), 5) + at(668, 410, 1, canvas(76, 94, 'flower', null), -4) +
+    at(112, 800, 1.05, crate(at(-24, -50, 0.95, jar(C.violet, C.sunL, [C.coral, C.sky, C.sun, C.teal])) + at(30, -52, 0.95, cup(C.coral, C.coralD)))) + at(232, 802, 0.9, tube(C.violet, true), -6) + splat(206, 742, 0.7, C.coral) +
+    side(330, at(-208, 300, 1, easel('flower'))) + side(300, at(930, 616, 1.5, plant(C.violet, C.violetD, BUSH)) + at(866, 120, 1, canvas(110, 130, 'leaf', C.sun))),
+  /* 4 — زاوية النور: سماوي وأصفر */
+  light: () => shell('long') + sunbeam(250, 260, 0) +
+    windowView(244, 40, 272, 138, { cols: 3, curtain: [C.paper, C.sun] }) +
+    at(44, 46, 1, canvas(84, 98, 'bird', C.sky)) + at(150, 74, 1, taped(56, 66, at(26, 38, 0.8, birdLine(C.skyD, 2.5)), C.sun), 6) + shelf(566, 154, 164) + at(598, 154, 0.82, jar(C.sky, C.paper, [C.sun, C.coral, C.violet])) + at(654, 154, 0.86, cup(C.sun, C.sunD)) + at(706, 154, 0.5, plant(C.coral, C.coralD, BUSH)) +
+    side(300, at(-190, 614, 1.6, plant(C.sky, C.skyD, BUSH))) + side(330, at(960, 300, 1, easel('hills')) + at(866, 622, 1, palette())),
+  /* 5 — ركن الشاي: فيروزي ومرجاني */
+  tea: () => shell() + sunbeam(70, 150, 120) +
+    windowView(66, 58, 136, 150, { curtain: [C.tealL, C.teal], sun: 0.34 }) +
+    at(286, 62, 1, canvas(88, 104, 'flower', C.coral)) + shelf(436, 156, 290) + at(474, 156, 0.9, fill('M-22 0H22V-44H-22Z', C.coral) + flat(box(-20, -32, 40, 18), C.paper) + fill(box(-25, -54, 50, 12), C.coralD)) + at(530, 156, 0.9, fill('M-20 0H20V-56H-20Z', C.teal) + at(-2, -26, 0.55, flat(BIRD, C.paper)) + fill(box(-23, -66, 46, 12), C.tealD)) +
+    at(586, 156, 0.9, cup(C.sun, C.sunD)) + at(636, 156, 0.9, cup(C.sky, C.skyD)) + at(690, 156, 0.62, plant(C.coral, C.coralD, BUSH)) +
+    at(22, 372, 1, cabinet(146, 126, C.teal, C.tealD) + at(40, 0, 0.95, cup(C.coral, C.coralD)) + at(98, 0, 0.85, fill('M-24 0H24C30-20 26-40 14-46H-14C-26-40-30-20-24 0Z', C.sunL) + fill(oval(0, -50, 10, 6), C.sunD) + line('M-18-20H18', C.coral, 4))) +
+    at(636, 796, 1, cloth(C.coral, C.sun, C.teal)) + at(554, 812, 0.9, tube(C.coral, false), 8) +
+    side(300, at(-190, 440, 1.05, armchair(C.coral, C.coralD, C.teal))) + side(290, at(920, 616, 1.6, plant(C.teal, C.tealD, BUSH))),
+  /* 6 — خزانة الأدوات: بنفسجي وأصفر */
+  tools: () => shell('long') + sunbeam(360, 150, 50) +
+    windowView(352, 58, 146, 144, { curtain: [C.sunL, C.sun] }) +
+    shelf(38, 168, 250) + at(76, 168, 1, jar(C.violet, C.sunL, [C.sun, C.coral, C.teal, C.sky])) + at(138, 168, 0.8, jar(C.sun, C.paper, [C.violet, C.coral])) + at(174, 168, 0.9, books([[18, 62, C.coral], [14, 50, C.sky], [16, 66, C.violet], [14, 46, C.sun]])) + at(262, 168, 0.56, plant(C.violet, C.violetD, BUSH)) +
+    at(544, 54, 1, taped(84, 104, swatches([C.violet, C.violetL, C.coral, C.sun, C.sky]), C.teal), 4) + at(652, 62, 1, taped(80, 80, `<svg width="80" height="80" viewBox="0 0 100 100">${ART.abstract()}</svg>`, C.sun), -4) +
+    at(604, 344, 1, cabinet(140, 152, C.violet, C.violetD, 3) + at(38, 0, 0.9, jar(C.teal, C.paper, [C.coral, C.sun, C.sky])) + at(94, -11, 0.9, tube(C.sun, false)) + at(98, -30, 0.8, tube(C.coral, false), 4)) +
+    at(112, 782, 1, cloth(C.violet, C.sun, C.sky)) + at(226, 806, 0.9, tube(C.violet, true), -8) +
+    side(330, at(-208, 300, 1, easel('abstract'))) + side(290, at(920, 616, 1.55, plant(C.sun, C.sunD, BUSH))),
+  /* 7 — زاوية النباتات: أخضر وسماوي ومرجاني */
+  plants: () => shell() + sunbeam(560, 160, -90) +
+    windowView(560, 54, 154, 156, { curtain: [C.paper, C.leaf] }) +
+    at(66, -8, 1, hanging(C.coral, -400)) + at(176, -26, 0.86, hanging(C.sky, -400)) + at(290, -4, 0.92, hanging(C.sun, -400)) +
+    at(386, 62, 1, taped(84, 104, `<svg width="84" height="104" viewBox="0 0 100 100" preserveAspectRatio="none">${ART.leaf()}</svg>`, C.coral), 3) + at(492, 96, 0.9, taped(38, 58, line('M19 50V18M19 38Q8 36 8 24M19 32Q30 30 30 18', C.leafD, 2.5), C.sun), -6) +
+    at(662, 512, 1.08, plant(C.sky, C.skyD, BUSH)) + at(724, 520, 0.72, plant(C.coral, C.coralD, BUSH)) +
+    at(92, 802, 0.95, plant(C.sun, C.sunD, BUSH)) + at(178, 806, 0.9, fill('M-28 0V-40H20V0Z', C.teal) + line('M20-32C42-34 42-8 20-8', C.tealD, 6) + fill('M-28-12L-56-38L-50-44L-28-28Z', C.tealD) + line('M-20-28H12', C.paper, 3)) + splat(238, 770, 0.7, C.leafL) +
+    side(330, at(-210, 612, 1.9, plant(C.coral, C.coralD, BUSH)) + at(-120, 616, 1.2, plant(C.teal, C.tealD, BUSH))) + side(320, at(960, 300, 1, easel('leaf'))),
+  /* 8 — ركن الأعمال الورقية: كل القصاصات */
+  papers: () => shell('long') + sunbeam(560, 150, -100) +
+    windowView(584, 54, 132, 142, { curtain: [C.skyL, C.sky] }) +
+    pennants(24, 540, 6, 14, [C.coral, C.sun, C.teal, C.violet, C.sky, C.coral, C.sun, C.leaf]) +
+    at(46, 72, 1, taped(84, 104, swatches([C.sky, C.teal, C.violet, C.coral, C.sun]), C.coral), -4) + at(150, 92, 1, taped(76, 66, fill('M14 52L38 14L62 52Z', C.sun, 1.6), C.sky), 5) + at(246, 70, 1, taped(80, 100, at(38, 40, 0.9, bird(C.coral, C.sun, 1.8)) + line('M14 70H64M14 82H50', '#8A989D', 2), C.violet), -2) + at(348, 88, 1, taped(72, 72, fill(box(16, 18, 38, 38), C.teal, 1.6), C.sun), 4) + at(446, 74, 1, taped(82, 94, `<svg width="82" height="94" viewBox="0 0 100 100" preserveAspectRatio="none">${ART.flower()}</svg>`, C.teal), -4) +
+    at(24, 366, 1, cabinet(140, 130, C.sky, C.skyD, 3) + at(36, 0, 0.9, fill('M-20 0H20V-40H-20Z', C.sun) + line('M-10-40V-78M0-40V-90M10-40V-70', C.paper, 11) + line('M-10-40V-78M0-40V-90M10-40V-70', C.ink, 1.5, 0.4)) + at(94, 0, 0.62, sketchbook())) +
+    at(628, 790, 1, fill(box(-60, -6, 92, 12), C.paper) + fill(box(-50, -18, 88, 12), C.coralL) + fill(box(-56, -30, 90, 12), C.skyL) + at(58, 0, 0.8, fill('M-4 4L26-30L32-24L6 8Z', '#D7DEDC') + fill('M10 4L-20-30L-26-24L0 8Z', '#D7DEDC') + line(oval(-6, 14, 9) + oval(12, 14, 9), C.coral, 5))) + at(538, 810, 0.85, tube(C.sky, false), 10) +
+    side(330, at(-200, 300, 1, easel('abstract'))) + side(300, at(930, 616, 1.55, plant(C.sky, C.skyD, BUSH)) + at(872, 110, 1, canvas(104, 124, 'bird', C.violet))),
+  /* 9 — ركن الاستراحة: مرجاني وسماوي */
+  rest: () => shell() + sunbeam(270, 220, 30) +
+    windowView(268, 48, 224, 150, { cols: 3, curtain: [C.coralL, C.coral], sun: 0.66 }) +
+    shelf(32, 164, 164) + at(48, 164, 0.92, books([[18, 62, C.teal], [15, 50, C.sun], [20, 68, C.coral], [15, 54, C.violet]])) + at(158, 164, 0.9, cup(C.sky, C.skyD)) +
+    at(566, 56, 1, canvas(82, 100, 'bird', C.sun)) + at(674, 82, 1, taped(58, 68, `<svg width="58" height="68" viewBox="0 0 100 100" preserveAspectRatio="none">${ART.hills()}</svg>`, C.coral), 5) +
+    side(330, at(-200, 440, 1.1, armchair(C.sky, C.skyD, C.sun))) + side(300, at(930, 616, 1.6, plant(C.coral, C.coralD, BUSH)) + at(850, 616, 1, at(-40, 0, 1, fill(box(0, -20, 92, 20), C.teal) + fill(box(6, -38, 82, 18), C.sun) + fill(box(2, -58, 88, 20), C.violet)))),
+  /* 10 — قلب المرسم. اللوحات والخزانة المهمة تُرسم في setSecret */
+  finale: () => shell('long') + sunbeam(580, 150, -90) +
+    pennants(20, 540, 0, 7, [C.sun, C.coral, C.violet, C.teal, C.sky, C.sun, C.coral, C.violet]) +
+    windowView(588, 62, 128, 146, { curtain: [C.sunL, C.coral] }) +
+    at(116, 800, 1.08, crate(at(-28, -50, 0.95, jar(C.coral, C.sunL, [C.teal, C.violet, C.sun, C.sky])) + at(28, -52, 0.95, cup(C.teal, C.tealD)))) + at(236, 804, 0.9, tube(C.sun, true), -8) + splat(214, 748, 0.75, C.violet) + splat(270, 770, 0.45, C.coral) +
+    side(330, at(-208, 300, 1, easel('bird')) + at(-100, 618, 1, palette())) + side(290, at(930, 616, 1.6, plant(C.violet, C.violetD, BUSH))),
+};
+let roomShown = '';
+function setRoom(name) {
+  if (name === roomShown) return;
+  roomShown = name; handSeed = 7;
+  $('backdrop').innerHTML = ROOMS[name]();
+  fitDecor();
+}
+
+/* ═════ ٦ج. الرسم ═════ */
+const flowerArt = flat => {
+  const c = v => flat ? '#43354F' : v;
+  return `<g class="stem"><path d="M0 0Q-7-32 0-66" fill="none" stroke="${c('#24775A')}" stroke-width="5" stroke-linecap="round"/><path d="M-3-26Q-27-26-31-46Q-8-46-3-26Z" fill="${c('#24775A')}"/></g><g transform="translate(0 -70)">` +
+    [...Array(8)].map((_, i) => `<g transform="rotate(${i * 45})"><path class="petal" style="--i:${i}" d="M0 0C-17-12-13-37 0-39C13-37 17-12 0 0Z" fill="${c(i % 2 ? '#F47762' : '#FBA08E')}" stroke="${flat ? 'none' : '#B8402C'}" stroke-width="1.5"/></g>`).join('') +
+    `<circle class="head" r="11" fill="${c('#F4C542')}"/></g>`;
+};
+function bloomArt(b, flat) {
+  const pot = b.pot ? `<g class="pot"><path d="${POT}" fill="${flat ? '#43354F' : '#168C91'}" ${flat ? '' : 'stroke="#173F4F" stroke-width="2.5" stroke-linejoin="round"'}/></g>` : '';
+  const flower = `<g transform="translate(0 ${b.pot ? -28 : 0})">${flat ? '' : '<circle class="glow" cy="-60" r="125" fill="url(#gLight)"/>'}${flowerArt(flat)}</g>`;
+  return `<g transform="translate(0 ${-b.h}) scale(${b.size || 1})">${flower}${pot}</g>`;
+}
+const lampArt = (h, moving) => {
+  const base = `M-27 0q0-8 15-10L-7 ${-h + 24}H7L12-10q15 2 15 10z`, halo = moving ? `<g fill="#FFFBEF" stroke="#FFFBEF" stroke-width="11" stroke-linejoin="round"><circle cy="${-h}" r="32"/><path d="${base}"/><ellipse rx="27" ry="8"/></g>` : '';
+  return `<circle cy="${-h}" r="112" fill="url(#gLight)"/>${halo}<ellipse rx="27" ry="8" fill="#0F6E74" stroke="#173F4F" stroke-width="2.5"/>
+  <path d="${base}" fill="#168C91" stroke="#173F4F" stroke-width="2.5" stroke-linejoin="round"/><circle cy="${-h}" r="32" fill="url(#gBulb)" stroke="#B87A12" stroke-width="3"/><path d="M-19 ${-h - 9}Q-14 ${-h - 21}-3 ${-h - 22}" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".9"/>`;
+};
+
+function groundArt(level) {
+  const c = level.control, o = level.object;
+  const chair = o || level.objects[c.turn], [soft, trim] = c.rug || level.rug;
+  const dots = `fill="none" stroke="${trim}" stroke-width="3.4" stroke-dasharray="2 10" stroke-linecap="round"`;
+  const mat = p => { const [x, y] = toScreen(p.x, p.z), s = sizeAt(p.z), r = p.type === 'chair' ? 78 * (p.size || 1) : 56; return `<ellipse cx="${x}" cy="${y}" rx="${r*s}" ry="${r*s*0.62}" fill="${soft}" stroke="${trim}" stroke-width="3"/><ellipse cx="${x}" cy="${y}" rx="${(r-10)*s}" ry="${(r-10)*s*0.62}" ${dots}/>`; };
+  if (c.type === 'turn') return mat(o);
+  if (c.type === 'path') {
+    const [ax, ay] = toScreen(c.a.x, c.a.z), [bx, by] = toScreen(c.b.x, c.b.z), l = Math.hypot(bx-ax, by-ay), dx = (bx-ax)/l, dy = (by-ay)/l;
+    const deg = Math.atan2(dy, dx) * 180 / Math.PI, x0 = ax-dx*30, y0 = ay-dy*14, x1 = bx+dx*44, y1 = by+dy*44;
+    const tip = (x, y, r) => `<path d="M-7-9L4 0L-7 9" transform="translate(${x} ${y}) rotate(${r})" fill="none" stroke="#173F4F" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
+    return `<path d="M${x0} ${y0}L${x1} ${y1}" stroke="${trim}" stroke-width="67" stroke-linecap="round"/><path d="M${x0} ${y0}L${x1} ${y1}" stroke="${soft}" stroke-width="59" stroke-linecap="round"/><path d="M${ax} ${ay}L${bx} ${by}" ${dots} style="stroke-width:5;stroke-dasharray:1 13"/>` + tip(x1, y1, deg) + tip(x0, y0, deg + 180);
+  }
+  if (c.zones) return [...c.zones, c.lampZone].map(n => groundArt({ ...level, control: { type: 'area', ...n } })).join('');
+  const rug = (mx, mz) => {
+    const zs = c.wall === undefined ? [c.z0, c.z1] : Array.from({ length: 31 }, (_, i) => mix(c.z0, c.z1, i / 30));
+    const near = i => i === 0 ? zs[0] - mz : i === zs.length - 1 ? zs[i] + mz : zs[i];
+    const side = k => zs.map((_, i) => toScreen(edges(c, level.lamp, near(i))[k] + (k ? mx : -mx), near(i)));
+    return toPath([...side(1), ...side(0).reverse()]);
+  };
+  return `<path d="${rug(c.pad || 46, 24)}" fill="${soft}" stroke="${trim}" stroke-width="4" stroke-linejoin="round"/><path d="${rug((c.pad || 46) - 10, 14)}" ${dots}/>` + (c.moves === 'lamp' ? mat(o) : c.turn !== undefined ? mat(chair) : '');
+}
+
+const room = $('room'), scene = $('scene'), msg = $('msg');
+let level, value, goals, matched = [], locked = [];
+
+function render() {
+  const s = sceneOf(level, value), shadows = s.objects.map(o => castShadow(o, s.lamp)), all = shadows.flat(), b = level.bloom;
+  const drawn = [...$('object').children].sort((p, q) => p.dataset.i - q.dataset.i);
+  s.objects.forEach((o, i) => {
+    if (SHAPES[o.type].boxes) drawn[i].innerHTML = drawObject(o, s.lamp, true);
+    else drawn[i].firstChild.setAttribute('transform', place(o));
+  });
+  if (drawn.length > 1) {                              // الأقرب إلينا يُرسم فوق الأبعد
+    const order = [...drawn].sort((p, q) => s.objects[p.dataset.i].z - s.objects[q.dataset.i].z);
+    if (order.some((n, i) => n !== $('object').children[i])) $('object').append(...order);
+  }
+  $('lamp').setAttribute('transform', place(s.lamp));
+  $('wallLight').setAttribute('cx', CX + s.lamp.x * 0.6);
+  $('wallShadow').setAttribute('d', wallPath(all));
+  $('floorShadow').setAttribute('d', floorPath(all, s.lamp));
+  moversOf(level, s).forEach((o, i) => $('handles').children[i].setAttribute('transform', place(o)));
+  // الزهرة وظلها
+  const from = s.objects[b.of || 0] || { x: 0, z: 100 };
+  const at = { type: 'pot', x: b.x ?? from.x, z: b.z ?? from.z }, base = castPoint(s.lamp, at.x, 0, at.z), k = s.lamp.z / (s.lamp.z - at.z);
+  $(b.pot ? 'bloomFront' : 'bloomBack').setAttribute('transform', place(at));
+  $('bloomShadow').setAttribute('transform', `translate(${CX + base[0]} ${FLOOR - base[1]}) scale(${k})`);
+  $('potFloor').setAttribute('d', b.pot && !b.h ? floorPath(castShadow(at, s.lamp), s.lamp) : '');
+  return shadows;
+}
+function setPieces() {                                 // رسم القطع الموجودة ومساحات لمسها
+  const s = sceneOf(level, value), movers = moversOf(level, s);
+  $('object').innerHTML = s.objects.map((o, i) => `<g data-i="${i}">${drawObject(o, s.lamp, level.control.moves !== 'lamp')}</g>`).join('');
+  $('handles').innerHTML = movers.map((o, i) => {
+    // مساحة لمس أكبر من الرسم
+    const [x, y, w, h] = o === s.lamp ? [-66, -o.h - 56, 132, o.h + 88] : SHAPES[o.type].box;
+    return `<g><rect class="hit" data-i="${i}" x="${x}" y="${y}" width="${w}" height="${h}" rx="30" fill="#fff" fill-opacity="0" tabindex="0" role="group" aria-label="${NAMES[o.type || 'lamp']}. اسحبي، أو استخدمي أسهم لوحة المفاتيح"/>
+      <rect class="focus" x="${x + 12}" y="${y + 12}" width="${w - 24}" height="${h - 24}" rx="20" fill="none" stroke="#173F4F" stroke-width="3" style="pointer-events:none"/></g>`;
+  }).join('');
+}
+function setUp(l) {                                    // تجهيز رسم مرحلة
+  level = l; value = { ...l.start };
+  const goal = sceneOf(l, l.solution);
+  // لكل قطعة في الحل أثر مستقل، إلا إن كانت المرحلة تجمع الظلال في أثر واحد
+  const cast = goal.objects.map(o => castShadow(o, goal.lamp));
+  goals = (l.groups || (l.union ? [cast.map((_, i) => i)] : cast.map((_, i) => [i]))).map((of, i) => {
+    const polys = of.flatMap(k => cast[k]), xs = polys.flat().map(p => p[0]), ys = polys.flat().map(p => p[1]);
+    return { of, d: wallPath(polys), mask: rasterize(polys), match: [].concat(l.match)[i], x: (Math.min(...xs) + Math.max(...xs)) / 2, y: Math.max(...ys) / 2 };
+  });
+  matched = goals.map(() => false); locked = goals.map(() => false);
+  $('halo').innerHTML = l.lock ? goals.map(g => `<ellipse cx="${CX + g.x}" cy="${FLOOR - g.y}" rx="135" ry="130" fill="url(#gLight)"/>`).join('') : '';
+  setSecret('');
+  $('trace').innerHTML = goals.map(g => `<path d="${g.d}" fill="#A879C8"/>`).join('');
+  $('outlines').innerHTML = goals.map(g => `<path d="${g.d}"/>`).join('');
+  $('outlines').classList.toggle('many', goals.length > 1);
+  $('outHole').setAttribute('d', goals.map(g => g.d).join(''));
+  setRoom(l.room);
+  $('ground').innerHTML = groundArt(l);
+  $('lamp').innerHTML = lampArt(l.lamp.h, l.control.moves === 'lamp' || !!l.control.lampZone);
+  $('bloomBack').innerHTML = l.bloom.pot ? '' : bloomArt(l.bloom);
+  $('bloomFront').innerHTML = l.bloom.pot ? bloomArt(l.bloom) : '';
+  $('bloomShadow').innerHTML = bloomArt(l.bloom, true);
+  $('reveal').innerHTML = l.reveal || '';
+  $('reveal').setAttribute('transform', `translate(${CX + (l.revealX || 0)} ${FLOOR})`);
+  setPieces();
+  render();
+}
+
+/* ═════ ٧. حفظ التقدم ═════
+   إن منع المتصفح التخزين، تستمر اللعبة بالذاكرة المؤقتة. */
+const KEY = 'zill-mo-fi-makanah';
+let canSave = true, progress = { v: 1, done: [], scenes: {} };
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    localStorage.setItem(KEY + ':test', '1'); localStorage.removeItem(KEY + ':test');
+    const p = raw && JSON.parse(raw);
+    if (p && Array.isArray(p.done)) progress = { v: 1, done: p.done.filter(n => levelById(n)), scenes: p.scenes && typeof p.scenes === 'object' ? p.scenes : {} };
+  } catch (e) { canSave = !(e instanceof SyntaxError) ? false : true; }
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(progress)); canSave = true; } catch { canSave = false; }
+}
+const isDone = id => progress.done.includes(id);
+const isOpen = id => !!levelById(id) && (id === 1 || isDone(id - 1) || isDone(id));
+
+/* بيانات المشهد النهائي، تمهيدًا للصورة التذكارية:
+   x وz وh وa بوحدات الغرفة وتكفي لإعادة الرسم كاملًا،
+   وnx وny موضع قاعدة العنصر كنسبة من 0 إلى 1 داخل الإطار، فتناسب أي حجم. */
+function snapshot(l, v) {
+  const s = sceneOf(l, v), round = n => Math.round(n * 1e4) / 1e4;
+  const spot = o => { const [x, y] = toScreen(o.x, o.z); return { x: round(o.x), z: round(o.z), a: round(o.a || 0), nx: round(x / 760), ny: round(y / 840) }; };
+  const b = l.bloom, from = s.objects[b.of || 0];
+  return {
+    v: 1, level: l.id, room: l.room, frame: [760, 840],
+    objects: [...s.objects.map(o => ({ type: o.type, ...spot(o), size: o.size || 1 })), { type: 'flower', ...spot({ x: b.x ?? from.x, z: b.z ?? from.z }), h: b.h, pot: !!b.pot, size: b.size || 1 }],
+    lamp: { ...spot(s.lamp), h: s.lamp.h },
+  };
+}
+
+/* ═════ ٨. سير المرحلة ═════ */
+const HOLD_MS = 500;
+let playing = false, drag = null, holdTimer = 0, anim = 0, spotTimer = 0, turnTimer = 0, hints = 0, shownHint = '', idle = '';
+
+function stopAll() {
+  clearTimeout(secretTimer); lockTimers.forEach(clearTimeout); tweens.forEach(cancelAnimationFrame); lockTimers = []; tweens = [];
+  if ($('paper').open) $('paper').close();
+  clearTimeout(holdTimer); clearTimeout(spotTimer); cancelAnimationFrame(anim); stopTurn(); endDrag();
+  holdTimer = 0; hints = 0; shownHint = ''; playing = false;
+  room.classList.remove('won', 'title');
+  unmark();
+}
+const unmark = () => { document.querySelectorAll('#secret .show').forEach(e => e.classList.remove('show')); $('spot').classList.remove('on'); $('turnR').classList.remove('show'); $('turnL').classList.remove('show'); };
+function startLevel(id) {
+  const l = levelById(id);
+  if (!l || !isOpen(id)) return;
+  stopAll();
+  setUp(l);
+  playing = true;
+  $('num').textContent = 'المرحلة ' + l.id;
+  $('name').textContent = l.name;
+  $('goal').textContent = l.goal;
+  idle = msg.textContent = l.tip;
+  show('play');
+  $('turn').hidden = l.control.type !== 'turn' && l.control.turn === undefined;
+  $('turn').style.visibility = '';
+  $('tray').hidden = l.control.moves !== 'pick';
+  if (!$('tray').hidden) drawTray();
+  $('next').hidden = $('again').hidden = true;
+  $('hint').hidden = false;
+}
+function change(v) {
+  if (!playing) return;
+  value = limit(level.control, v);
+  const each = render();
+  matched = goals.map((g, i) => {
+    if (locked[i]) return true;
+    const own = g.of.flatMap(k => each[k] || []);               // اتحاد ظلال القطع التي تخص هذا الأثر
+    return own.length > 0 && overlap(rasterize(own), g.mask) >= g.match;
+  });
+  goals.forEach((_, i) => { for (const id of ['trace', 'outlines']) $(id).children[i].classList.toggle('ok', matched[i]); });
+  if (level.lock) goals.forEach((_, i) => {                     // كل هدف له عدّه، ويثبت وحده
+    if (locked[i]) return;
+    if (matched[i] && !lockTimers[i]) lockTimers[i] = setTimeout(() => lockGoal(i), HOLD_MS);
+    if (!matched[i]) { clearTimeout(lockTimers[i]); lockTimers[i] = 0; }
+  });
+  else {
+    const ok = matched.every(Boolean);                          // كل الظلال معًا، لا واحد منها
+    if (ok && !holdTimer) holdTimer = setTimeout(win, HOLD_MS); // يبدأ العدّ عند تطابق الظلال
+    if (!ok) { clearTimeout(holdTimer); holdTimer = 0; }        // ويُلغى إن ابتعد أحدها
+  }
+  const now = idleText();
+  if (now !== idle || (shownHint && hintText() !== shownHint)) { shownHint = ''; idle = msg.textContent = now; }
+}
+function idleText() {                                           // السطر السفلي حسب ما يحدث
+  if (level.lock) return [level.tip, 'اكتمل ظل، وبقي اثنان.', 'بقي ظل واحد.', 'عادت الظلال الثلاثة إلى أماكنها.'][locked.filter(Boolean).length];
+  if (level.control.moves === 'pick' && value.p >= 0) return 'لتغيير القطعة، اختاري غيرها أو اضغطي «إرجاع».';
+  if (goals.length > 1 && matched.some(Boolean)) {
+    const names = level.objects.map(o => NAMES[o.type]), i = matched.indexOf(false);
+    return i < 0 ? 'كل ظل في مكانه، ثبّتي لحظة.' : `ظل ${names[matched.indexOf(true)]} طابق أثره. بقي ظل ${names[i]}.`;
+  }
+  return level.tip;
+}
+/* تثبيت هدف مكتمل في المرحلة 10: تنزلق قطعه إلى مكانها، ولا تتحرك بعدها */
+let lockTimers = [], tweens = [], secretTimer = 0;
+function lockGoal(i) {
+  if (!playing || locked[i]) return;
+  locked[i] = true;
+  const g = goals[i], keys = Object.keys(value).filter(k => g.of.includes(+k.slice(1)));
+  if (drag && g.of.includes(drag.i)) endDrag();
+  if (g.of.includes(level.control.turn)) { stopTurn(); $('turn').style.visibility = 'hidden'; }   // نبقي مكانهما حتى لا يتغير حجم الغرفة
+  g.of.forEach(k => { const h = handles.children[k].firstElementChild; h.style.cursor = 'default'; h.removeAttribute('tabindex'); });
+  $('halo').children[i].classList.add('on');
+  for (const id of ['trace', 'outlines']) $(id).children[i].classList.add('ok', 'locked');
+  unmark(); shownHint = ''; idle = msg.textContent = idleText();
+  const from = { ...value }, d = difference(level.solution, value), far = keys.some(k => k[0] === 'a' && Math.abs(d[k]) > 30), t0 = performance.now();
+  const step = t => {
+    const k = clamp((t - t0) / 350, 0, 1), e = 1 - (1 - k) ** 3;
+    value = { ...value, ...Object.fromEntries(keys.map(n => [n, from[n] + d[n] * e])) };
+    render();
+    if (k < 1) tweens[i] = requestAnimationFrame(step);
+  };
+  if (!far) tweens[i] = requestAnimationFrame(step);
+  if (locked.every(Boolean)) {
+    room.classList.add('won'); $('turn').hidden = true;
+    $('goal').textContent = 'اكتملت الظلال، وبقي سر الغرفة';
+    secretTimer = setTimeout(() => setSecret('drawer'), 1500);
+  }
+}
+
+/* رف القطع: تختار اللاعبة قطعة، أو تبدّلها، أو ترجعها */
+function drawTray() {
+  $('tray').innerHTML = level.objects.map((o, i) => `<button type="button" data-p="${i}"><svg viewBox="290 300 180 180" aria-hidden="true">${drawObject({ ...o, x: 0, z: 0 }, level.lamp)}</svg><span></span></button>`).join('');
+  markTray();
+}
+function markTray() {
+  [...$('tray').children].forEach((b, i) => {
+    const on = value.p === i, name = NAMES[level.objects[i].type];
+    b.setAttribute('aria-pressed', on);
+    b.setAttribute('aria-label', on ? 'إرجاع ' + name : name);
+    b.lastChild.textContent = on ? 'إرجاع' : name;
+  });
+}
+$('tray').addEventListener('click', e => {
+  const b = e.target.closest('[data-p]');
+  if (!b || !playing) return;
+  endDrag(); unmark();
+  shownHint = ''; idle = '';
+  value = { ...level.start, p: +b.dataset.p === value.p ? -1 : +b.dataset.p };
+  setPieces(); markTray(); change(value);
+});
+function win() {
+  holdTimer = 0;
+  if (!playing) return;
+  playing = false;
+  stopTurn(); endDrag(); unmark(); clearTimeout(spotTimer);
+  shownHint = '';
+  room.classList.add('won');
+
+  // انزلاق قصير إلى الوضعية الدقيقة، إلا إن تطابق الظل من وضعية أخرى بعيدة
+  const from = { ...value }, d = difference(level.solution, value), far = Math.abs(d.a || 0) > 30 || (level.control.lampZone && Math.max(...Object.values(d).map(Math.abs)) > 45);
+  const end = far ? from : level.solution;
+  if (!isDone(level.id)) progress.done.push(level.id);
+  progress.scenes[level.id] = snapshot(level, end);
+  save();
+
+  const t0 = performance.now(), step = t => {
+    const k = clamp((t - t0) / 350, 0, 1), e = 1 - (1 - k) ** 3;
+    if (!far) value = Object.fromEntries(Object.keys(d).map(n => [n, from[n] + d[n] * e]));
+    render();
+    if (k < 1) anim = requestAnimationFrame(step);
+  };
+  anim = requestAnimationFrame(step);
+
+  const next = levelById(level.id + 1);
+  $('num').textContent = 'أكملتِ المرحلة ' + level.id;
+  $('name').textContent = 'عاد الظل إلى مكانه';
+  $('goal').textContent = level.name;
+  msg.textContent = next ? `التالية: ${next.name}` : 'المراحل القادمة قريبًا.';
+  $('next').textContent = next ? 'المرحلة التالية' : 'اختيار المراحل';
+  $('turn').hidden = $('tray').hidden = $('hint').hidden = true;
+  $('next').hidden = $('again').hidden = false;
+}
+
+/* ═════ ٩. السحب بالماوس واللمس: مشترك لكل المراحل ═════ */
+const pointer = e => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(scene.getScreenCTM().inverse()); return [p.x, p.y]; };
+function endDrag() {
+  const d = drag;
+  drag = null;
+  if (!d) return;
+  d.hit.classList.remove('dragging');
+  if (d.hit.hasPointerCapture(d.id)) d.hit.releasePointerCapture(d.id);
+}
+function dragTo([px, py]) {
+  const c = level.control;
+  if (c.type === 'turn' || c.turn === drag.i) return change({ ...value, [turnKey(c)]: drag.a + (px - drag.px) * 0.7 });
+  const x = px + drag.dx, y = py + drag.dy;
+  if (c.type === 'path') {
+    const [ax, ay] = toScreen(c.a.x, c.a.z), [bx, by] = toScreen(c.b.x, c.b.z);
+    return change({ u: ((x-ax)*(bx-ax) + (y-ay)*(by-ay)) / ((bx-ax)**2 + (by-ay)**2) });
+  }
+  const n = zoneOf(c, drag.i), z = clamp((y - FLOOR) / DEPTH, n.z0, n.z1);
+  moveItem(drag.i, (x - CX) / sizeAt(z), z);
+}
+function moveItem(i, x, z) {
+  const c = level.control, k = c.moves !== 'objects' ? '' : c.lampZone && i === level.objects.length ? 'l' : i;  // عند تعدد القطع: x0 وz0، ثم x1 وz1
+  change({ ...value, ['x' + k]: x, ['z' + k]: z });
+}
+/* كم يبعد الإصبع عن القطعة المرسومة نفسها؟ صفر = فوقها */
+function gap(o, px, py) {
+  const [x, y] = toScreen(o.x, o.z), s = sizeAt(o.z) * (o.size || 1);
+  // المصباح والكرسي: شكل تقريبي يكفي للمس
+  const polys = SHAPES[o.type]?.polys || [o.type ? [[-42, -20], [42, -20], [42, 152], [-42, 152]] : [[-30, 0], [30, 0], [34, o.h + 30], [-34, o.h + 30]]];
+  const u = (px - x) / s, h = (y - py) / s;
+  let best = Infinity;
+  for (const p of polys) {
+    let inside = false;
+    p.forEach((a, i) => {
+      const b = p[(i + 1) % p.length], dx = b[0] - a[0], dy = b[1] - a[1];
+      if ((a[1] <= h) !== (b[1] <= h) && u < a[0] + (h - a[1]) / dy * dx) inside = !inside;
+      const k = clamp(((u - a[0]) * dx + (h - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+      best = Math.min(best, Math.hypot(u - a[0] - k * dx, h - a[1] - k * dy));
+    });
+    if (inside) return 0;
+  }
+  return best;
+}
+function nearest(px, py) {                             // عند تقارب القطع نمسك ما تحت الإصبع، والأمامية أولًا
+  let best = null, onLocked = false;
+  moversOf(level, sceneOf(level, value)).forEach((o, i) => {
+    const d = gap(o, px, py);
+    if (goals.some((g, n) => locked[n] && g.of.includes(i))) { onLocked ||= d === 0; return; }
+    const [x, y] = toScreen(o.x, o.z);
+    if (!best || d < best.d || (d === best.d && o.z > best.z)) best = { d, i, x, y, z: o.z, hit: $('handles').children[i].firstElementChild };
+  });
+  return best && level.lock && (best.d > 45 || (onLocked && best.d > 0)) ? null : best;   // الإصبع فوق قطعة ثابتة: لا نحرّك جارتها
+}
+const handles = $('handles');
+handles.addEventListener('pointerdown', e => {
+  if (!playing || drag || e.button) return;
+  const [px, py] = pointer(e), n = nearest(px, py);
+  if (!n) return;
+  drag = { id: e.pointerId, i: n.i, hit: n.hit, px, dx: n.x - px, dy: n.y - py, a: value[turnKey(level.control)] };   // حتى لا تقفز القطعة تحت الإصبع
+  n.hit.setPointerCapture(e.pointerId);
+  n.hit.classList.add('dragging');
+});
+handles.addEventListener('pointermove', e => { if (drag && e.pointerId === drag.id) dragTo(pointer(e)); });
+for (const t of ['pointerup', 'pointercancel']) handles.addEventListener(t, e => { if (drag && e.pointerId === drag.id) endDrag(); });
+handles.addEventListener('lostpointercapture', e => { if (drag && e.pointerId === drag.id && e.target === drag.hit) endDrag(); });
+handles.addEventListener('touchstart', e => { if (playing && e.cancelable) e.preventDefault(); }, { passive: false });   // حتى لا تُفهم نقرة ثم سحب سريع كتكبير للصفحة
+handles.addEventListener('touchmove', e => { if (drag && e.cancelable) e.preventDefault(); }, { passive: false });  // احتياط لسفاري
+handles.addEventListener('keydown', e => {
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (!d || !playing) return;
+  e.preventDefault();
+  const c = level.control, i = +e.target.dataset.i;
+  if (c.type === 'turn' || c.turn === i) return rotate((d[0] || d[1]) * 5);
+  if (c.type === 'path') return change({ u: value.u + (d[0] || d[1]) * 0.03 });
+  const o = moversOf(level, sceneOf(level, value))[i];
+  moveItem(i, o.x + d[0] * 6, o.z + d[1] * 6);
+});
+
+const rotate = deg => { const k = turnKey(level.control); change({ ...value, [k]: value[k] + deg }); };
+/* زرّا الدوران: نقرة = خطوة، وضغط مطوّل = دوران مستمر */
+function stopTurn() { clearTimeout(turnTimer); clearInterval(turnTimer); turnTimer = 0; }
+for (const [id, dir] of [['turnR', 1], ['turnL', -1]]) {
+  const b = $(id);
+  let held = false;
+  b.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    held = false; stopTurn();
+    b.setPointerCapture(e.pointerId);
+    turnTimer = setTimeout(() => { held = true; turnTimer = setInterval(() => rotate(dir * 2), 33); }, 280);
+  });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, stopTurn);
+  b.addEventListener('contextmenu', e => e.preventDefault());
+  b.addEventListener('click', () => { if (!held) rotate(dir * 10); held = false; });
+}
+
+/* ═════ ١٠. التلميح ═════ */
+const hintText = () => {
+  const parts = level.hint(difference(level.solution, value), matched, value).filter(Boolean);
+  return parts.length ? parts.join('، ثم ') + '.' : matched.every(Boolean) ? 'أحسنتِ، ثبّتي هنا لحظة.' : 'اقتربتِ كثيرًا: عدّلي الموضع قليلًا.';
+};
+$('hint').addEventListener('click', () => {
+  if (!playing) return;
+  if (level.lock && locked.every(Boolean)) return secretHint();
+  if (!hints++ && level.clue) { msg.textContent = level.clue; return; }   // التلميح الأول الخاص بالمرحلة
+  shownHint = msg.textContent = hintText();
+  if (hints > 1) {                                     // من التلميح الثاني: علامة مؤقتة على الحل
+    unmark();
+    if (level.control.moves === 'pick' && value.p !== level.solution.p) return;   // لا نكشف مكان الحل قبل القطعة الصحيحة
+    const d = difference(level.solution, value), i = level.focus ? level.focus(d, matched) : level.union ? farthest(d) : Math.max(0, matched.indexOf(false));
+    const goal = moversOf(level, sceneOf(level, level.solution))[i], [x, y] = toScreen(goal.x, goal.z);
+    for (const [k, v] of Object.entries({ cx: x, cy: y, rx: 44, ry: 18 })) $('spot').setAttribute(k, v);
+    if (level.control.type === 'turn' || level.control.turn === i) $(d[turnKey(level.control)] > 0 ? 'turnR' : 'turnL').classList.add('show');
+    else $('spot').classList.add('on');
+    clearTimeout(spotTimer);
+    spotTimer = setTimeout(unmark, 5000);
+  }
+});
+
+/* ═════ سر الغرفة: الدرج ← الورقة ← اللوحة ← المفتاح ═════
+   المراحل: '' ثم drawer ثم sheet ثم read ثم key. لا يُضاف المفتاح إلى الصفحة قبل تحريك اللوحة. */
+const KEY_ART = `<g stroke="#7A4A12" stroke-linejoin="round"><circle cy="-36" r="19" fill="none" stroke-width="13"/><path d="M-5-14H5V54H-5zM5 26H22V36H5zM5 42H17V52H5z" fill="#F4C542" stroke-width="4"/></g>
+  <circle cy="-36" r="19" fill="none" stroke="#F4C542" stroke-width="9"/><path d="M-5-14H5V54H-5zM5 26H22V36H5zM5 42H17V52H5z" fill="#F4C542"/><path d="M-10-17H10V-8H-10z" fill="#FBE08A" stroke="#7A4A12" stroke-width="2"/><path d="M-16-46a19 19 0 0 1 12-8M-2-4V46" fill="none" stroke="#FFF3C4" stroke-width="3" stroke-linecap="round"/>`;
+const SKETCH = `<g fill="none" stroke="#173F4F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><ellipse rx="56" ry="68"/><ellipse rx="44" ry="56"/>
+  <path d="M-8-34a15 15 0 1 0 14 22 12 12 0 0 1-14-22zM-43 14Q-20-8 2 12T43 8M-38 30Q0 14 38 30M-6-68q6-12 12 0M-52-52l8 7M52-52l-8 7M-52 52l8-7M52 52l-8-7"/></g>`;
+const MOON = `<ellipse rx="56" ry="68" fill="#D99A1C"/><ellipse rx="51" ry="63" fill="#F4C542"/><ellipse rx="44" ry="56" fill="url(#gDusk)"/>
+  <path d="M-8-34a15 15 0 1 0 14 22 12 12 0 0 1-14-22z" fill="#FFF3C4"/><path d="M-43 14Q-20-8 2 12T43 8Q42 30 30 41H-30Q-42 30-43 14z" fill="#A879C8"/><path d="M-38 30Q0 14 38 30Q24 56 0 56T-38 30z" fill="#173F4F" opacity=".7"/><path d="M-6-68q6-12 12 0" fill="none" stroke="#D99A1C" stroke-width="4"/>`;
+const ring = (x, y, w, h) => `<rect class="ring" x="${x}" y="${y}" width="${w}" height="${h}" rx="16" fill="none" stroke="#D4553F" stroke-width="5" stroke-dasharray="10 8"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" fill-opacity="0"/>`;
+const SECRET_TEXT = {
+  drawer: 'انفتح درج صغير في الخزانة.', sheet: 'في الدرج ورقة. اضغطيها لتكبيرها.',
+  read: 'هل رأيتِ هذا الإطار في الغرفة؟', key: 'كان المفتاح خلف اللوحة. خذيه.',
+};
+const SECRET_NEXT = { drawer: ['drawer'], sheet: ['sheet'], read: ['painting', 'decoy', 'sheet'], key: ['key'] };
+const SECRET_LABEL = { drawer: 'الدرج المفتوح', sheet: 'الورقة', painting: 'لوحة القمر البيضاوية', decoy: 'لوحة أخرى', key: 'المفتاح' };
+let secret = '';
+function setSecret(phase) {
+  const panel = $('secret');
+  secret = phase;
+  if (level.room !== 'finale') { panel.innerHTML = ''; panel.setAttribute('class', ''); return; }
+  if (!phase) panel.innerHTML = `
+    <g data-act="decoy">${at(68, 68, 1, canvas(94, 116, 'flower', C.teal))}${ring(54, 52, 124, 148)}</g>
+    <g data-act="decoy">${at(204, 100, 1, canvas(44, 44, 'abstract', C.coral))}${ring(188, 84, 76, 76)}</g>
+    <g id="niche"></g>
+    <g data-act="painting"><g transform="translate(334 128)"><g class="art">${MOON}${line(oval(0, 0, 56, 68) + oval(0, 0, 44, 56), C.ink, 2)}${ring(-66, -82, 132, 160)}</g></g></g>
+    ${fill('M630 500V518H642V500ZM720 500V518H732V500Z', C.tealD) + fill(box(622, 384, 118, 122), C.teal) + fill(box(630, 446, 102, 50), '#48A9A9') + flat(oval(681, 471, 5), C.sun)}
+    <g data-act="drawer"><path d="M632 394H730V438H632Z" fill="#0B4A50"/>${flat('M646 440L651 406L709 411L706 441Z', C.paper)}<g class="front">${fill(box(630, 392, 102, 48), '#48A9A9')}${flat(oval(681, 416, 5), C.sun)}</g>${ring(612, 374, 138, 106)}</g>
+    ${fill(box(614, 374, 134, 14), C.wood)}
+    <g data-act="sheet" class="sheet"><g transform="translate(681 316) rotate(-4)">${fill('M-44-54H36L46-44V54H-44Z', C.paper)}<g transform="scale(.62)">${SKETCH}</g>${ring(-54, -62, 108, 124)}</g></g>`;
+  if (phase === 'key') $('niche').innerHTML = `<g class="found"><path d="M294 184V108a40 40 0 0 1 80 0v76z" fill="#9A5B34"/><path d="M302 184V108a32 32 0 0 1 64 0v76z" fill="#3A2A44"/><ellipse cx="334" cy="134" rx="60" ry="70" fill="url(#gLight)"/></g><g data-act="key" class="found"><g transform="translate(332 130) scale(.86)">${KEY_ART}</g>${ring(284, 62, 100, 130)}</g>`;
+  panel.setAttribute('class', phase);
+  panel.querySelectorAll('[data-act]').forEach(e => {
+    const on = !!phase && SECRET_NEXT[phase].includes(e.dataset.act);
+    for (const [k, v] of [['tabindex', 0], ['role', 'button'], ['aria-label', SECRET_LABEL[e.dataset.act]]]) on ? e.setAttribute(k, v) : e.removeAttribute(k);
+  });
+  if (phase) { unmark(); msg.textContent = SECRET_TEXT[phase]; }
+}
+function secretHint() {
+  if (!secret) return;
+  msg.textContent = { drawer: 'اضغطي الدرج المفتوح في الخزانة على اليمين.', sheet: 'اضغطي الورقة التي فوق الخزانة.', read: 'اللوحة البيضاوية التي فيها قمر تشبه رسم الورقة. اضغطيها.', key: 'اضغطي المفتاح.' }[secret];
+  document.querySelector(`#secret [data-act=${SECRET_NEXT[secret][0]}]`).classList.add('show');
+  clearTimeout(spotTimer);
+  spotTimer = setTimeout(unmark, 5000);
+}
+function act(e) {
+  const g = e.target.closest('[data-act]');
+  if (!g || !playing || !secret || !SECRET_NEXT[secret].includes(g.dataset.act)) return;   // لا شيء يُضغط قبل دوره
+  if (e.type === 'keydown') { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); }
+  const a = g.dataset.act;
+  if (a === 'drawer') setSecret('sheet');
+  if (a === 'sheet') $('paper').showModal();
+  if (a === 'decoy') msg.textContent = 'ليست هذه. قارني شكل الإطار برسم الورقة.';
+  if (a === 'painting') setSecret('key');
+  if (a === 'key') finish();
+}
+$('secret').addEventListener('click', act);
+$('secret').addEventListener('keydown', act);
+$('paperArt').innerHTML = `<svg viewBox="-100 -120 200 240" aria-hidden="true"><path d="M-92-112H76L92-96V112H-92z" fill="#FFFBEF" stroke="#E2B083" stroke-width="2"/><path d="M76-112V-96H92z" fill="#F1DDB4"/><path d="M-92-38H92M-20-112V112" stroke="#F3E6C8" stroke-width="2"/><g transform="translate(0 2) scale(1.22)">${SKETCH}</g></svg>`;
+$('paperClose').addEventListener('click', () => $('paper').close());
+$('paper').addEventListener('click', e => { if (e.target === $('paper')) $('paper').close(); });
+$('paper').addEventListener('close', () => { if (playing && secret === 'sheet') setSecret('read'); });   // قُرئت الورقة وأُغلقت
+
+function finish() {                                    // جُمع المفتاح: الآن فقط تكتمل المرحلة 10
+  if (!isDone(level.id)) progress.done.push(level.id);
+  progress.scenes[level.id] = { ...snapshot(level, value), secret: { drawer: 'open', sheet: 'read', painting: 'moved', key: 'taken' } };
+  save();
+  stopAll();
+  show('end');
+}
+$('endKey').innerHTML = `<g transform="translate(200 214) scale(2.55)" opacity=".34">${KEY_ART.replace(/#[0-9A-F]{6}/g, '#43354F')}</g><g transform="translate(252 200) scale(2.3)">${KEY_ART}</g>`;
+
+/* ═════ ١١. الشاشات ═════ */
+function show(name) {
+  room.hidden = name === 'levels' || name === 'end';
+  $('end').hidden = name !== 'end';
+  $('levels').hidden = name !== 'levels';
+  $('home').hidden = $('begin').hidden = name !== 'home';
+  $('head').hidden = msg.hidden = name !== 'play';
+  if (name !== 'play') $('turn').hidden = $('tray').hidden = $('hint').hidden = $('next').hidden = $('again').hidden = true;
+  scrollTo(0, 0);
+  if (!room.hidden) fitDecor();
+  document.querySelector({ home: '#home h1', play: '#name', levels: '#levels h1', end: '#end h1' }[name]).focus({ preventScroll: true });
+}
+function goHome() {                                    // مزهرية فارغة، وظلها يحمل زهرة
+  stopAll(); setUp(levelById(1));
+  value = { ...level.solution }; render();
+  room.classList.add('title');
+  show('home');
+}
+function goLevels() {
+  stopAll();
+  const far = { x: 0, z: 9000, h: 0 }, art = { x: 200, z: 400, h: 62 };
+  $('cards').innerHTML = Array.from({ length: TOTAL }, (_, i) => {
+    const id = i + 1, l = levelById(id);
+    if (!l) return `<li><div class="card soon"><b>${id}</b><small>قريبًا</small></div></li>`;
+    const view = l.cardView || '290 296 180 184', items = piecesOf(l).filter((_, n) => !l.cardItems || l.cardItems.includes(n)).map((o, n) => ({ ...o, x: l.cardX ? l.cardX[n] : 0, z: 0, a: 30 }));
+    if (!isOpen(id)) return `<li><div class="card shut"><svg viewBox="${view}" aria-hidden="true"><path d="${wallPath(items.flatMap(o => castShadow(o, far)))}" fill="#43354F" opacity=".3"/></svg><small>المرحلة ${id}</small><b>${l.name}</b><small>مقفلة</small></div></li>`;
+    return `<li><button class="card" type="button" data-level="${id}"><svg viewBox="${view}" aria-hidden="true">${items.map(o => drawObject(o, art)).join('')}</svg><small>المرحلة ${id}</small><b>${l.name}</b><small class="done">${isDone(id) ? 'مكتملة ✓' : 'العبي'}</small></button></li>`;
+  }).join('');
+  $('count').textContent = progress.done.length ? `أكملتِ ${progress.done.length} من ${TOTAL}` : 'كل مرحلة تكملينها تفتح التي بعدها';
+  $('noSave').hidden = canSave;
+  $('erase').hidden = !progress.done.length;
+  show('levels');
+}
+$('cards').addEventListener('click', e => { const b = e.target.closest('[data-level]'); if (b) startLevel(+b.dataset.level); });
+$('begin').addEventListener('click', goLevels);
+$('toLevels').addEventListener('click', goLevels);
+$('toHome').addEventListener('click', goHome);
+$('restart').addEventListener('click', () => startLevel(level.id));
+$('again').addEventListener('click', () => startLevel(level.id));
+$('next').addEventListener('click', () => levelById(level.id + 1) ? startLevel(level.id + 1) : goLevels());
+
+const ask = $('ask');
+let afterErase = goLevels;                             // إلى أين نذهب بعد المسح
+$('erase').addEventListener('click', () => { afterErase = goLevels; ask.showModal(); });
+$('fresh').addEventListener('click', () => { afterErase = goHome; ask.showModal(); });
+$('endLevels').addEventListener('click', goLevels);
+$('eraseNo').addEventListener('click', () => ask.close());
+$('eraseYes').addEventListener('click', () => {
+  progress = { v: 1, done: [], scenes: {} };
+  try { localStorage.removeItem(KEY); } catch { canSave = false; }
+  ask.close(); afterErase();
+});
+
+/* التفاصيل الجانبية تظهر كاملة أو لا تظهر */
+function fitDecor() {
+  const w = scene.clientWidth, h = scene.clientHeight;
+  if (!w || !h) return;
+  const extra = (w / Math.min(w / 760, h / 840) - 760) / 2;
+  document.querySelectorAll('#backdrop [data-need]').forEach(g => { g.style.display = extra > g.dataset.need ? '' : 'none'; });
+}
+const sizeWatcher = new ResizeObserver(fitDecor);
+sizeWatcher.observe(scene);
+
+/* رسوم صغيرة ثابتة: طاولة العمل فوق اختيار المراحل، وطائرها في شاشة النهاية */
+handSeed = 11;
+$('desk').innerHTML = line('M20 108H540', C.wood, 9) + splat(152, 106, 0.4, C.coral) + splat(392, 107, 0.4, C.sky) + at(62, 104, 0.86, jar(C.teal, C.sun, [C.coral, C.violet, C.sky, C.sun])) + at(118, 94, 0.8, tube(C.coral, false)) + at(196, 104, 0.95, cup(C.coral, C.coralD)) + at(286, 106, 1, sketchbook()) + at(384, 92, 0.8, palette()) + at(446, 94, 0.8, tube(C.violet, false), -4) + at(504, 104, 0.62, plant(C.sun, C.sunD, BUSH));
+
+load();
+goHome();
+})();
+</script>
+<script src="pwa.js"></script>
+</body>
+</html>
